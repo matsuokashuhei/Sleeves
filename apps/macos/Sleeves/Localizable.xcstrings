@@ -5926,6 +5926,16 @@
         }
       }
     },
+    "1 Shelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 シェルフ"
+          }
+        }
+      }
+    },
     "Apple Music" : {
       "localizations" : {
         "ja" : {
@@ -6271,7 +6281,7 @@
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "シェルフ数・スタイル（ストア／ウォールレッジ／ラック）・サイズを変更でき、ドラッグでレコードを自由に並べ替えられます。"
+            "value" : "シェルフ数・スタイル（ストア／レッジ／ラック）・サイズを変更でき、ドラッグでレコードを自由に並べ替えられます。"
           }
         }
       }

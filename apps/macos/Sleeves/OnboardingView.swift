@@ -15,8 +15,10 @@ final class OnboardingCoordinator: ObservableObject {
 
     static let shared = OnboardingCoordinator()
 
-    @Published var activeChapter: OnboardingChapter = .dropAndPlay
-    @Published var isPreviewSession: Bool = false
+    @Published private(set) var deckState = OnboardingDemoDeckState()
+
+    var activeChapter: OnboardingChapter { deckState.chapter }
+    var isPreviewSession: Bool { deckState.isPreview }
 
     /// メニューコマンド(環境からopenWindowを取れない経路)からウィンドウを開くためのクロージャ。
     var openOnboardingWindow: (() -> Void)?
@@ -43,8 +45,10 @@ final class OnboardingCoordinator: ObservableObject {
 
         guard mode.shouldPresent else { return }
 
-        isPreviewSession = mode.isPreview
-        activeChapter = mode.initialChapter
+        deckState = OnboardingDemoDeckState(
+            chapter: mode.initialChapter,
+            isPreview: mode.isPreview
+        )
 
         // プライマリシェルフの初期レイアウト直後に前面へ表示する
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
@@ -55,14 +59,30 @@ final class OnboardingCoordinator: ObservableObject {
 
     func openFromMenu() {
         Self.logger.notice("onboarding opened from menu command")
-        isPreviewSession = false
-        activeChapter = .dropAndPlay
+        deckState = OnboardingDemoDeckState(chapter: .dropAndPlay, isPreview: false)
         if let openOnboardingWindow {
             openOnboardingWindow()
             NSApp.activate()
         } else {
             Self.logger.error("onboarding menu open failed: openOnboardingWindow not installed")
         }
+    }
+
+    @discardableResult
+    func selectChapter(_ chapter: OnboardingChapter) -> Bool {
+        guard deckState.chapter != chapter else { return false }
+        deckState.select(chapter)
+        return true
+    }
+
+    @discardableResult
+    func stepForward() -> Bool {
+        deckState.goNext()
+    }
+
+    @discardableResult
+    func stepBackward() -> Bool {
+        deckState.goBack()
     }
 }
 
@@ -97,7 +117,7 @@ struct OnboardingView: View {
     @State private var demoStyle: OnboardingDemoShelfStyle = .ledges
     @State private var demoSize: OnboardingDemoSize = .medium
     @State private var demoSleeveOrder: [Int] = [0, 1, 2, 3]
-    @State private var shelfCountDemo: Int = 2
+    @State private var shelfCountDemo: Int = min(2, max(1, min(ShelfLimits.current.maxShelfCount, 4)))
 
     // Chapter 3 state
     @State private var sharePulse = false
@@ -106,7 +126,13 @@ struct OnboardingView: View {
     @State private var selectedIconPreset: AppIconManager.AppIconPreset = .default
     @State private var iconBounce = false
 
+    @State private var didDismissExplicitly = false
+
     private let storage = OnboardingStorage()
+
+    private var maxDemoShelves: Int {
+        max(1, min(ShelfLimits.current.maxShelfCount, 4))
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -157,6 +183,8 @@ struct OnboardingView: View {
             return .handled
         }
         .onAppear {
+            didDismissExplicitly = false
+            shelfCountDemo = min(shelfCountDemo, maxDemoShelves)
             if !coordinator.isPreviewSession,
                case .preset(let savedPreset) = AppIconManager.saved {
                 selectedIconPreset = savedPreset
@@ -167,6 +195,15 @@ struct OnboardingView: View {
             Self.logger.notice(
                 "onboarding appeared: chapter=\(coordinator.activeChapter.rawValue, privacy: .public) isPreview=\(coordinator.isPreviewSession, privacy: .public)"
             )
+        }
+        .onDisappear {
+            guard !didDismissExplicitly else { return }
+            Self.logger.notice(
+                "onboarding closed via window chrome: chapter=\(coordinator.activeChapter.rawValue, privacy: .public) isPreview=\(coordinator.isPreviewSession, privacy: .public)"
+            )
+            if !coordinator.isPreviewSession {
+                storage.markCompleted()
+            }
         }
     }
 
@@ -601,14 +638,19 @@ struct OnboardingView: View {
                 HStack(spacing: 8) {
                     // Shelf count cycler
                     Button {
-                        shelfCountDemo = shelfCountDemo >= 4 ? 1 : shelfCountDemo + 1
+                        shelfCountDemo = shelfCountDemo >= maxDemoShelves ? 1 : shelfCountDemo + 1
                         Self.logger.notice("demo chapter 2 shelf count toggled: \(shelfCountDemo, privacy: .public)")
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "square.stack")
                                 .font(.system(size: 10, weight: .semibold))
-                            Text("\(shelfCountDemo) Shelves")
-                                .font(.system(size: 10.5, weight: .medium))
+                            if shelfCountDemo == 1 {
+                                Text("1 Shelf")
+                                    .font(.system(size: 10.5, weight: .medium))
+                            } else {
+                                Text("\(shelfCountDemo) Shelves")
+                                    .font(.system(size: 10.5, weight: .medium))
+                            }
                         }
                         .foregroundStyle(DeckPalette.ivory)
                         .padding(.horizontal, 9)
@@ -1033,24 +1075,30 @@ struct OnboardingView: View {
 
     private func selectChapter(_ chapter: OnboardingChapter, trigger: String) {
         let previous = coordinator.activeChapter
-        guard previous != chapter else { return }
-        coordinator.activeChapter = chapter
+        guard coordinator.selectChapter(chapter) else { return }
         Self.logger.notice(
             "onboarding chapter switched: from=\(previous.rawValue, privacy: .public) to=\(chapter.rawValue, privacy: .public) trigger=\(trigger, privacy: .public)"
         )
     }
 
     private func stepForward(trigger: String) {
-        guard let next = coordinator.activeChapter.next else { return }
-        selectChapter(next, trigger: trigger)
+        let previous = coordinator.activeChapter
+        guard coordinator.stepForward() else { return }
+        Self.logger.notice(
+            "onboarding chapter switched: from=\(previous.rawValue, privacy: .public) to=\(coordinator.activeChapter.rawValue, privacy: .public) trigger=\(trigger, privacy: .public)"
+        )
     }
 
     private func stepBackward(trigger: String) {
-        guard let previous = coordinator.activeChapter.previous else { return }
-        selectChapter(previous, trigger: trigger)
+        let previous = coordinator.activeChapter
+        guard coordinator.stepBackward() else { return }
+        Self.logger.notice(
+            "onboarding chapter switched: from=\(previous.rawValue, privacy: .public) to=\(coordinator.activeChapter.rawValue, privacy: .public) trigger=\(trigger, privacy: .public)"
+        )
     }
 
     private func skipOnboarding(trigger: String) {
+        didDismissExplicitly = true
         Self.logger.notice(
             "onboarding skipped: chapter=\(coordinator.activeChapter.rawValue, privacy: .public) isPreview=\(coordinator.isPreviewSession, privacy: .public) trigger=\(trigger, privacy: .public)"
         )
@@ -1061,6 +1109,7 @@ struct OnboardingView: View {
     }
 
     private func completeOnboarding(trigger: String) {
+        didDismissExplicitly = true
         Self.logger.notice(
             "onboarding completed: isPreview=\(coordinator.isPreviewSession, privacy: .public) trigger=\(trigger, privacy: .public)"
         )
