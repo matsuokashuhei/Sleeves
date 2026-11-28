@@ -287,6 +287,9 @@ struct ShelfView: View {
                 ShelfManager.shared.openShelfWindow = { id in
                     openWindow(id: "shelf", value: id)
                 }
+                OnboardingCoordinator.shared.openOnboardingWindow = {
+                    openWindow(id: "onboarding")
+                }
                 // 値を持たないウィンドウ(起動時やドックアイコンでシステムが
                 // 作るもの)はプライマリシェルフになる。プライマリが既に
                 // 開いているならこのウィンドウは重複なので自分を閉じる。
@@ -304,11 +307,17 @@ struct ShelfView: View {
                         ShelfManager.shared.openMissingShelfWindows { id in
                             openWindow(id: "shelf", value: id)
                         }
+                        // 起動時のオンボーディング表示判定(初回起動または--onboarding-preview)
+                        OnboardingCoordinator.shared.evaluateLaunchIfNeeded {
+                            openWindow(id: "onboarding")
+                        }
                         // 起動時1回だけ再生用ショートカットの有無を確認し、
                         // 無ければインストールを案内する。
-                        // --catalog-test(CLI)でもdefaultLaunchBehaviorで
+                        // --catalog-test(CLI)や--onboarding-previewでもdefaultLaunchBehaviorで
                         // 窓が作られonAppearは走るので明示的に除く
-                        if !ProcessInfo.processInfo.arguments.contains("--catalog-test") {
+                        let launchArgs = ProcessInfo.processInfo.arguments
+                        if !launchArgs.contains("--catalog-test"),
+                           !launchArgs.contains(OnboardingLaunchPolicy.previewFlag) {
                             Task { await ShortcutInstaller.shared.checkAtLaunch() }
                         }
                     }

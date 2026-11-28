@@ -188,7 +188,20 @@ struct SleevesApp: App {
                     }
                 }
             }
+            CommandGroup(replacing: .help) {
+                Button("Welcome to Sleeves…") {
+                    OnboardingCoordinator.shared.openFromMenu()
+                }
+            }
         }
+
+        // オンボーディングウィンドウ(初回起動時・--onboarding-preview・メニューから表示)
+        Window("Welcome to Sleeves", id: "onboarding") {
+            OnboardingView(coordinator: OnboardingCoordinator.shared)
+        }
+        .restorationBehavior(.disabled)
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
 
         // 設定画面。シェルフ右上のツールバー(3点リーダー)→「Settings…」から開く
         // (SettingsシーンのCmd+,は廃止)。編集対象は最後にキーになった

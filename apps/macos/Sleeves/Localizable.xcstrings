@@ -5915,6 +5915,396 @@
           }
         }
       }
+    },
+    "%lld Shelves" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld シェルフ"
+          }
+        }
+      }
+    },
+    "Apple Music" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music"
+          }
+        }
+      }
+    },
+    "Apple Music & Spotify" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music・Spotify"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻る"
+          }
+        }
+      }
+    },
+    "Drag albums or playlists from Apple Music or Spotify onto your shelf. Click any sleeve to play or pause." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple MusicやSpotifyからアルバムやプレイリストをドラッグ＆ドロップ。ジャケットをクリックするだけで再生・一時停止できます。"
+          }
+        }
+      }
+    },
+    "Drop & Play" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドロップ＆再生"
+          }
+        }
+      }
+    },
+    "Drop albums, click to spin" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ドロップして、クリックで再生"
+          }
+        }
+      }
+    },
+    "Enter Sleeves" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleevesをはじめる"
+          }
+        }
+      }
+    },
+    "Export a crisp snapshot of your record wall to share on social media with one click." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並んだレコードシェルフを美しいスナップショットとして書き出し、SNSへ手軽にシェアできます。"
+          }
+        }
+      }
+    },
+    "Export Crisp PNG with Watermark" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "透かし入りPNGで綺麗に書き出し"
+          }
+        }
+      }
+    },
+    "L" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L"
+          }
+        }
+      }
+    },
+    "Ledges" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レッジ"
+          }
+        }
+      }
+    },
+    "Listening Room" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "リスニングルーム"
+          }
+        }
+      }
+    },
+    "M" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "M"
+          }
+        }
+      }
+    },
+    "Make the Dock icon yours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dockアイコンを自分好みに"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次へ"
+          }
+        }
+      }
+    },
+    "Or drop your own artwork anytime in Settings" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "設定から自分のアートワークもいつでも登録できます"
+          }
+        }
+      }
+    },
+    "Paused — Click sleeve to play" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一時停止中 — ジャケットをクリックで再生"
+          }
+        }
+      }
+    },
+    "Pick Your Icon" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイコンを選ぶ"
+          }
+        }
+      }
+    },
+    "Playing — Click sleeve to pause" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生中 — ジャケットをクリックで一時停止"
+          }
+        }
+      }
+    },
+    "Presets & custom art" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プリセット・カスタム画像"
+          }
+        }
+      }
+    },
+    "PREVIEW" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレビュー"
+          }
+        }
+      }
+    },
+    "Rack" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ラック"
+          }
+        }
+      }
+    },
+    "S" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S"
+          }
+        }
+      }
+    },
+    "Shape Your Shelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェルフを自在に"
+          }
+        }
+      }
+    },
+    "Share Your Wall" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェルフをシェア"
+          }
+        }
+      }
+    },
+    "Share your wall anywhere" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入りの棚をそのままシェア"
+          }
+        }
+      }
+    },
+    "Shuffle Order" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並びをシャッフル"
+          }
+        }
+      }
+    },
+    "Skip" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキップ"
+          }
+        }
+      }
+    },
+    "Snapshot Ready to Share" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェア用スナップショット準備完了"
+          }
+        }
+      }
+    },
+    "Social-ready snapshot" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SNS向けスナップショット"
+          }
+        }
+      }
+    },
+    "Spotify" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify"
+          }
+        }
+      }
+    },
+    "Store" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストア"
+          }
+        }
+      }
+    },
+    "Style, size, and reorder" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタイル・サイズ・並べ替えも自在"
+          }
+        }
+      }
+    },
+    "Styles, size & order" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スタイル・サイズ・並べ替え"
+          }
+        }
+      }
+    },
+    "Switch shelf styles (Store, Ledges, Rack), adjust shelf count and size, and drag records to reorder." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェルフ数・スタイル（ストア／ウォールレッジ／ラック）・サイズを変更でき、ドラッグでレコードを自由に並べ替えられます。"
+          }
+        }
+      }
+    },
+    "Switch your Dock icon freely between built-in vinyl presets or your own favorite artwork." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "内蔵のレコードプリセットやお好みのアートワークで、アプリのDockアイコンを自由にカスタマイズできます。"
+          }
+        }
+      }
+    },
+    "Welcome to Sleeves" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleevesへようこそ"
+          }
+        }
+      }
+    },
+    "Welcome to Sleeves…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleevesへようこそ…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
