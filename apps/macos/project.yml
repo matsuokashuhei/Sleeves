@@ -48,6 +48,9 @@ targets:
       - Shared/MediaEntry.swift
       - Shared/AppIconImageProcessor.swift
       - Shared/ShowcaseCatalog.swift
+      - Shared/ShelfLimits.swift
+      - Shared/ShelfPluginModel.swift
+      - Shared/ShelfSettings.swift
       - Shared/ShareWatermarkLayout.swift
     settings:
       base:

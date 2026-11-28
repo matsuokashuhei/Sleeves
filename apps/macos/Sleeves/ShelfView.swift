@@ -27,11 +27,12 @@ struct ShelfView: View {
     /// シェルフのウィンドウを開き直す係にするためのフラグ
     @State private var isPrimaryWindow: Bool
     @ObservedObject private var store: ShelfStore
-    /// シェルフ削除メニューの有効化状態(最後の1枚は削除不可)。
+    /// シェルフ削除・作成メニューの有効化状態(最後の1枚は削除不可、上限到達時は作成不可)。
     /// ShelfManager.shared全体を@ObservedObjectにするとfocusedStore変化
     /// (複数シェルフ間のフォーカス切替)のたびに全シェルフのbodyが再評価
     /// されるため、$shelfIDsだけを.onReceiveで購読する
     @State private var canDeleteShelf = ShelfManager.shared.shelfIDs.count > 1
+    @State private var canCreateShelf = ShelfManager.shared.canCreateShelf
     /// 再生用ショートカット未インストールの要求を監視する
     /// (起動時チェックと再生失敗の両方がinstallRequestを進める)
     @ObservedObject private var shortcutInstaller = ShortcutInstaller.shared
@@ -226,10 +227,11 @@ struct ShelfView: View {
             .onChange(of: hasModalAlert) { _, active in
                 chrome.setHold("alert", active: active)
             }
-        // シェルフ一覧の増減だけを購読してDelete Shelfの有効状態を更新する
+        // シェルフ一覧の増減だけを購読してDelete/New Shelfの有効状態を更新する
         // (ShelfManager全体監視だとfocusedStore変更で全シェルフが再評価される)
             .onReceive(ShelfManager.shared.$shelfIDs) { shelfIDs in
                 canDeleteShelf = shelfIDs.count > 1
+                canCreateShelf = ShelfLimits.current.canCreateShelf(currentCount: shelfIDs.count)
             }
         // 再生状態はAlbumSlotViewが個別にmonitorを監視するので、ここでは監視せず
         // 開始/停止だけ行う(画面全体の2秒おき再描画を避ける)。
@@ -980,9 +982,10 @@ struct ShelfView: View {
             Menu {
                 Button("New Shelf") {
                     Self.logger.notice("new shelf requested via toolbar menu")
-                    let id = ShelfManager.shared.createShelf()
+                    guard let id = ShelfManager.shared.createShelf() else { return }
                     openWindow(id: "shelf", value: id)
                 }
+                .disabled(!canCreateShelf)
                 Button("Settings…") {
                     Self.logger.notice("settings open requested: shelf=\(self.shelfID, privacy: .public)")
                     // 設定画面は「最後にキーになったシェルフ」を編集する

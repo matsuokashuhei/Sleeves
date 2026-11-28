@@ -60,10 +60,20 @@ final class ShelfManager: ObservableObject {
         }
     }
 
+    /// 現在のシェルフ数が上限未満で新規作成できるか
+    var canCreateShelf: Bool {
+        ShelfLimits.current.canCreateShelf(currentCount: shelfIDs.count)
+    }
+
     /// 新しいシェルフを作ってそのIDを返す(⇧⌘N / コンテキストメニュー)。
+    /// 上限に達している場合は作成を拒否して nil を返す。
     /// ウィンドウを開くのは呼び出し側の役目(ShelfViewは自身のopenWindow
     /// 環境で、SleevesAppのコマンドはopenShelfWindow経由で開く)
-    func createShelf() -> String {
+    func createShelf() -> String? {
+        guard canCreateShelf else {
+            Self.logger.notice("createShelf refused: limit reached count=\(self.shelfIDs.count, privacy: .public) max=\(ShelfLimits.current.maxShelfCount, privacy: .public)")
+            return nil
+        }
         let id = "shelf-" + UUID().uuidString.prefix(8).lowercased()
         shelfIDs.append(id)
         Self.logger.notice("shelf created: \(id, privacy: .public) total=\(self.shelfIDs.count, privacy: .public)")

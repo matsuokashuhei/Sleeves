@@ -23,8 +23,6 @@ private final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 struct SleevesApp: App {
 
-    private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "UI")
-
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
     /// Sparkleのアップデーター。--catalog-test(CLI)モードでは生成しない:
@@ -173,18 +171,7 @@ struct SleevesApp: App {
         .commands {
             // 標準の"New Window"(⌘N)を置き換えて ⇧⌘N で新シェルフを開く
             CommandGroup(replacing: .newItem) {
-                // コマンドにはopenWindow環境が無いので、ShelfViewが
-                // managerに退避したopenShelfWindow経由で開く
-                Button("New Shelf") {
-                    let manager = ShelfManager.shared
-                    let id = manager.createShelf()
-                    if let openShelfWindow = manager.openShelfWindow {
-                        openShelfWindow(id)
-                    } else {
-                        Self.logger.error("New Shelf: openShelfWindow action not installed")
-                    }
-                }
-                .keyboardShortcut("n", modifiers: [.command, .shift])
+                NewShelfMenuButton()
             }
             // 「Check for Updates…」をアプリメニュー(Aboutの下)に追加。
             // 確認UI(最新です/新バージョンあり/進捗)はすべてSparkle標準に任せる
@@ -213,5 +200,31 @@ struct SleevesApp: App {
         // 作られない「部分復元」状態になることがあるため復元しない
         .restorationBehavior(.disabled)
         .windowResizability(.contentSize)
+    }
+}
+
+/// メニューバーの「New Shelf」(⇧⌘N)ボタン。
+/// ShelfManager.shared を @ObservedObject で購読して上限到達時の
+/// 無効化状態をリアルタイムに反映するため、App本体から切り出している。
+private struct NewShelfMenuButton: View {
+
+    private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "UI")
+
+    @ObservedObject private var manager = ShelfManager.shared
+
+    var body: some View {
+        // コマンドにはopenWindow環境が無いので、ShelfViewが
+        // managerに退避したopenShelfWindow経由で開く
+        Button("New Shelf") {
+            Self.logger.notice("new shelf requested via menu command")
+            guard let id = manager.createShelf() else { return }
+            if let openShelfWindow = manager.openShelfWindow {
+                openShelfWindow(id)
+            } else {
+                Self.logger.error("New Shelf: openShelfWindow action not installed")
+            }
+        }
+        .keyboardShortcut("n", modifiers: [.command, .shift])
+        .disabled(!manager.canCreateShelf)
     }
 }
