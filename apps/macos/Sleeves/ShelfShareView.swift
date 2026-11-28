@@ -31,9 +31,8 @@ import AppKit
 ///  変更監視は要らない)
 struct ShelfShareView: View {
 
-    /// 共有アイテムに画像と一緒に添えるアプリのURL。
-    /// TODO: App Store公開後に製品ページURLへ差し替える仮置き
-    static let appURL = URL(string: "https://cacheandbuffer.com")!
+    /// 共有アイテムに画像と一緒に添えるアプリのURL（Mac App Store の短縮URL）。
+    static let appURL = URL(string: "https://apps.apple.com/app/id6838206412")!
 
     /// 表示中シェルフの設定(グリッド幾何とプラグインのソース)。
     /// 表示時点のstore.settingsをそのまま渡す
