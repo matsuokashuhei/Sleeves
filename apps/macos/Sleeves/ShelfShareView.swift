@@ -31,6 +31,9 @@ import AppKit
 ///  変更監視は要らない)
 struct ShelfShareView: View {
 
+    /// 共有アイテムに画像と一緒に添える宣伝メッセージ（英語固定・ローカライズなし）。
+    static let shareMessage = "Now on my shelf #Sleeves"
+
     /// 共有アイテムに画像と一緒に添えるアプリのURL（Mac App Store の短縮URL）。
     static let appURL = URL(string: "https://apps.apple.com/app/id6838206412")!
 

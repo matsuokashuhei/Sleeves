@@ -1077,7 +1077,7 @@ struct ShelfView: View {
                 return
             }
             Self.logger.notice("share render succeeded: size=\(Int(image.size.width), privacy: .public)x\(Int(image.size.height), privacy: .public)pt scale=2 shelf=\(self.shelfID, privacy: .public)")
-            let picker = NSSharingServicePicker(items: [image, ShelfShareView.appURL])
+            let picker = NSSharingServicePicker(items: [image, ShelfShareView.shareMessage, ShelfShareView.appURL])
             // アンカー=共有ボタンの矩形。isOverChromeと同じくレイアウト定数
             // からウィンドウ座標(左下原点)で組み立てる。カプセルは共有+
             // 3点リーダーの2ボタン幅で、共有ボタンはその左半分(幅37pt)
@@ -1119,7 +1119,7 @@ struct ShelfView: View {
                 of: contentView,
                 preferredEdge: contentView.isFlipped ? .maxY : .minY
             )
-            Self.logger.notice("share picker shown: shelf=\(self.shelfID, privacy: .public) url=\(ShelfShareView.appURL.absoluteString, privacy: .public) anchor=\(NSStringFromRect(anchor), privacy: .public) flipped=\(contentView.isFlipped, privacy: .public)")
+            Self.logger.notice("share picker shown: shelf=\(self.shelfID, privacy: .public) message=\(ShelfShareView.shareMessage, privacy: .public) url=\(ShelfShareView.appURL.absoluteString, privacy: .public) anchor=\(NSStringFromRect(anchor), privacy: .public) flipped=\(contentView.isFlipped, privacy: .public)")
         }
     }
 
