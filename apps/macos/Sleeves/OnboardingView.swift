@@ -21,6 +21,7 @@ final class OnboardingCoordinator: ObservableObject {
     var openOnboardingWindow: (() -> Void)?
 
     private var hasHandledLaunch = false
+    private var didDismissExplicitly = false
     private let storage = OnboardingStorage()
 
     private init() {}
@@ -84,15 +85,29 @@ final class OnboardingCoordinator: ObservableObject {
     }
 
     func skip(dismiss: () -> Void) {
+        didDismissExplicitly = true
         Self.logger.notice("onboarding skipped at step=\(self.state.currentStep.rawValue, privacy: .public) preview=\(self.state.isPreview, privacy: .public)")
         state.persistCompletionIfNeeded(to: storage)
         dismiss()
     }
 
     func complete(dismiss: () -> Void) {
+        didDismissExplicitly = true
         Self.logger.notice("onboarding completed preview=\(self.state.isPreview, privacy: .public)")
         state.persistCompletionIfNeeded(to: storage)
         dismiss()
+    }
+
+    func handleWindowAppear() {
+        didDismissExplicitly = false
+    }
+
+    /// ⌘W やウィンドウクローズによる終了時にも完了状態を永続化しログを残す
+    func handleWindowDisappear() {
+        defer { didDismissExplicitly = false }
+        guard !didDismissExplicitly else { return }
+        Self.logger.notice("onboarding dismissed via window close at step=\(self.state.currentStep.rawValue, privacy: .public) preview=\(self.state.isPreview, privacy: .public)")
+        state.persistCompletionIfNeeded(to: storage)
     }
 }
 
@@ -160,13 +175,18 @@ struct OnboardingView: View {
             )
         }
         .frame(width: 540, height: 430)
+        .ignoresSafeArea()
         .background(OnboardingWindowConfigurator())
         .focusable()
         .focusEffectDisabled()
         .focused($isKeyFocused)
         .onAppear {
+            coordinator.handleWindowAppear()
             Self.logger.notice("onboarding view appeared: step=\(self.coordinator.state.currentStep.rawValue, privacy: .public) preview=\(self.coordinator.state.isPreview, privacy: .public)")
             isKeyFocused = true
+        }
+        .onDisappear {
+            coordinator.handleWindowDisappear()
         }
         .onKeyPress(.leftArrow) {
             coordinator.goBack()
@@ -241,9 +261,6 @@ struct OnboardingView: View {
                     .padding(.vertical, 3)
             }
             .buttonStyle(.plain)
-            .onHover { hovering in
-                if hovering { NSCursor.pointingHand.push() } else { NSCursor.pop() }
-            }
         }
     }
 
@@ -978,8 +995,11 @@ private struct OnboardingWindowConfigurator: NSViewRepresentable {
         let view = NSView()
         DispatchQueue.main.async {
             guard let window = view.window else { return }
+            window.styleMask.insert(.fullSizeContentView)
+            window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
             window.isMovableByWindowBackground = true
+            window.standardWindowButton(.closeButton)?.isHidden = true
             window.standardWindowButton(.miniaturizeButton)?.isHidden = true
             window.standardWindowButton(.zoomButton)?.isHidden = true
             window.center()
