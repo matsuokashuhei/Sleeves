@@ -7,10 +7,7 @@ import os
 /// 読み書きはすべて nonisolated。
 struct ShelfSettings: Codable, Equatable {
 
-    private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "Settings")
-
-    /// 列数/行数それぞれの選択上限
-    static let maxDimension = 10
+    static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "Settings")
 
     /// グリッドの間隔の既定値とスライダーの許容範囲。
     /// columnSpacing=レコード同士の横の隙間、rowSpacing=シェルフ段の縦の隙間。
@@ -81,9 +78,9 @@ struct ShelfSettings: Codable, Equatable {
         }
     }
 
-    /// グリッドの列数(1...maxDimension)
+    /// グリッドの列数(1...ShelfLimits.current.maxColumns)
     var columns: Int
-    /// グリッドの行数(1...maxDimension)
+    /// グリッドの行数(1...ShelfLimits.current.maxRows)
     var rows: Int
     var artworkSize: ArtworkSize
     /// シェルフの構造スタイル(排他)。settings.jsonの "shelfStyle" キー。
@@ -172,9 +169,10 @@ struct ShelfSettings: Codable, Equatable {
          plugins: [String: PluginState] = [:],
          columnSpacing: Double = Self.defaultColumnSpacing,
          rowSpacing: Double = Self.defaultRowSpacing,
-         confirmDelete: Bool = true) {
-        self.columns = min(max(columns, 1), Self.maxDimension)
-        self.rows = min(max(rows, 1), Self.maxDimension)
+         confirmDelete: Bool = true,
+         limits: ShelfLimits = .current) {
+        self.columns = limits.clampColumns(columns)
+        self.rows = limits.clampRows(rows)
         self.artworkSize = artworkSize
         self.shelfStyle = shelfStyle
         self.plugins = plugins
@@ -183,6 +181,21 @@ struct ShelfSettings: Codable, Equatable {
         self.rowSpacing = min(max(rowSpacing, Self.rowSpacingRange.lowerBound),
                               Self.rowSpacingRange.upperBound)
         self.confirmDelete = confirmDelete
+    }
+
+    /// 指定した上限へ列数・行数をクランプしたコピーを返す。
+    func clamped(to limits: ShelfLimits = .current) -> ShelfSettings {
+        ShelfSettings(
+            columns: columns,
+            rows: rows,
+            artworkSize: artworkSize,
+            shelfStyle: shelfStyle,
+            plugins: plugins,
+            columnSpacing: columnSpacing,
+            rowSpacing: rowSpacing,
+            confirmDelete: confirmDelete,
+            limits: limits
+        )
     }
 
     init(from decoder: Decoder) throws {
@@ -309,33 +322,5 @@ struct ShelfSettings: Codable, Equatable {
         // 常に書き出す(読み戻しも同じ値で一致する)
         try c.encode(confirmDelete, forKey: .confirmDelete)
         // edgePadding/topPadding/bottomPaddingは導出値なので書き出さない
-    }
-
-    /// 設定はシェルフごとに Shelves/<shelfID>/settings.json に保存する
-    static func fileURL(shelfID: String) -> URL {
-        ShelfStore.shelfDirectory(shelfID).appendingPathComponent("settings.json")
-    }
-
-    static func loadFromDisk(shelfID: String) -> ShelfSettings {
-        do {
-            let data = try Data(contentsOf: fileURL(shelfID: shelfID))
-            let settings = try JSONDecoder().decode(ShelfSettings.self, from: data)
-            logger.notice("settings.json loaded (shelf=\(shelfID, privacy: .public)): columns=\(settings.columns, privacy: .public) rows=\(settings.rows, privacy: .public) artworkSize=\(settings.artworkSize.rawValue, privacy: .public) shelfStyle=\(settings.shelfStyle.rawValue, privacy: .public) colGap=\(settings.columnSpacing, privacy: .public) rowGap=\(settings.rowSpacing, privacy: .public) edgePad=\(settings.edgePadding, privacy: .public) topPad=\(settings.topPadding, privacy: .public) bottomPad=\(settings.bottomPadding, privacy: .public) confirmDelete=\(settings.confirmDelete, privacy: .public) plugins=\(settings.pluginSummary, privacy: .public)")
-            return settings
-        } catch {
-            // 初回起動やファイル破損時は既定値。読めなくても既定値で動作継続する。
-            logger.notice("settings.json not readable (shelf=\(shelfID, privacy: .public)), using defaults: \(error.localizedDescription, privacy: .public)")
-            return .default
-        }
-    }
-
-    static func saveToDisk(_ settings: ShelfSettings, shelfID: String) {
-        do {
-            let data = try JSONEncoder().encode(settings)
-            try data.write(to: fileURL(shelfID: shelfID), options: .atomic)
-            logger.notice("settings.json saved (shelf=\(shelfID, privacy: .public)): columns=\(settings.columns, privacy: .public) rows=\(settings.rows, privacy: .public) artworkSize=\(settings.artworkSize.rawValue, privacy: .public) shelfStyle=\(settings.shelfStyle.rawValue, privacy: .public) colGap=\(settings.columnSpacing, privacy: .public) rowGap=\(settings.rowSpacing, privacy: .public) edgePad=\(settings.edgePadding, privacy: .public) topPad=\(settings.topPadding, privacy: .public) bottomPad=\(settings.bottomPadding, privacy: .public) confirmDelete=\(settings.confirmDelete, privacy: .public) plugins=\(settings.pluginSummary, privacy: .public)")
-        } catch {
-            logger.error("settings.json save failed: \(error.localizedDescription, privacy: .public)")
-        }
     }
 }

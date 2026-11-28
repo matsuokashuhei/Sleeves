@@ -1026,3 +1026,113 @@ struct ShowcaseCatalogTests {
     }
 }
 #endif
+
+/// ShelfLimits(Shared/ShelfLimits.swift)の純ロジックテスト
+struct ShelfLimitsTests {
+
+    @Test func freePresetValues() {
+        #expect(ShelfLimits.free.maxShelfCount == 2)
+        #expect(ShelfLimits.free.maxColumns == 4)
+        #expect(ShelfLimits.free.maxRows == 3)
+        #expect(ShelfLimits.current == .free)
+    }
+
+    @Test func unlockedPresetValues() {
+        #expect(ShelfLimits.unlocked.maxShelfCount == Int.max)
+        #expect(ShelfLimits.unlocked.maxColumns == 10)
+        #expect(ShelfLimits.unlocked.maxRows == 10)
+    }
+
+    @Test func canCreateShelfBoundaries() {
+        #expect(ShelfLimits.free.canCreateShelf(currentCount: 0))
+        #expect(ShelfLimits.free.canCreateShelf(currentCount: 1))
+        #expect(!ShelfLimits.free.canCreateShelf(currentCount: 2))
+        #expect(!ShelfLimits.free.canCreateShelf(currentCount: 3))
+
+        #expect(ShelfLimits.unlocked.canCreateShelf(currentCount: 0))
+        #expect(ShelfLimits.unlocked.canCreateShelf(currentCount: 100))
+        #expect(!ShelfLimits.unlocked.canCreateShelf(currentCount: Int.max))
+    }
+
+    @Test func clampColumnsAndRowsBoundaries() {
+        // 下限(1未満)は1へクランプ
+        #expect(ShelfLimits.free.clampColumns(-5) == 1)
+        #expect(ShelfLimits.free.clampColumns(0) == 1)
+        #expect(ShelfLimits.free.clampRows(-2) == 1)
+        #expect(ShelfLimits.free.clampRows(0) == 1)
+
+        // 範囲内はそのまま
+        #expect(ShelfLimits.free.clampColumns(1) == 1)
+        #expect(ShelfLimits.free.clampColumns(4) == 4)
+        #expect(ShelfLimits.free.clampRows(1) == 1)
+        #expect(ShelfLimits.free.clampRows(3) == 3)
+
+        // 上限超過はmaxColumns/maxRowsへクランプ
+        #expect(ShelfLimits.free.clampColumns(5) == 4)
+        #expect(ShelfLimits.free.clampColumns(10) == 4)
+        #expect(ShelfLimits.free.clampRows(4) == 3)
+        #expect(ShelfLimits.free.clampRows(10) == 3)
+
+        // unlocked上限(10×10)
+        #expect(ShelfLimits.unlocked.clampColumns(0) == 1)
+        #expect(ShelfLimits.unlocked.clampColumns(10) == 10)
+        #expect(ShelfLimits.unlocked.clampColumns(15) == 10)
+        #expect(ShelfLimits.unlocked.clampRows(0) == 1)
+        #expect(ShelfLimits.unlocked.clampRows(10) == 10)
+        #expect(ShelfLimits.unlocked.clampRows(15) == 10)
+    }
+}
+
+/// ShelfSettings(Shared/ShelfSettings.swift)の寸法クランプ・デコードテスト
+struct ShelfSettingsTests {
+
+    @Test func defaultIsWithinFreeLimits() {
+        let def = ShelfSettings.default
+        #expect(def.columns == 4)
+        #expect(def.rows == 2)
+        #expect((1...ShelfLimits.free.maxColumns).contains(def.columns))
+        #expect((1...ShelfLimits.free.maxRows).contains(def.rows))
+    }
+
+    @Test func initClampsOutOfRangeValuesToCurrentLimits() {
+        let over = ShelfSettings(columns: 10, rows: 10, artworkSize: .m)
+        #expect(over.columns == 4)
+        #expect(over.rows == 3)
+
+        let under = ShelfSettings(columns: 0, rows: -3, artworkSize: .s)
+        #expect(under.columns == 1)
+        #expect(under.rows == 1)
+    }
+
+    @Test func jsonDecodeClampsOversizedDimensionsToCurrentLimits() throws {
+        let json = #"{"columns":8,"rows":6,"artworkSize":"l"}"#
+        let decoded = try JSONDecoder().decode(ShelfSettings.self, from: Data(json.utf8))
+        #expect(decoded.columns == 4)
+        #expect(decoded.rows == 3)
+        #expect(decoded.artworkSize == .l)
+
+        // 旧フォーマット(capacity: 20 → 5×4)も現行上限4×3にクランプされる
+        let legacyJSON = #"{"capacity":20,"artworkSize":"m"}"#
+        let legacyDecoded = try JSONDecoder().decode(ShelfSettings.self, from: Data(legacyJSON.utf8))
+        #expect(legacyDecoded.columns == 4)
+        #expect(legacyDecoded.rows == 3)
+    }
+
+    @Test func clampedToUnlockedAllowsUpTo10x10() {
+        var expanded = ShelfSettings(columns: 4, rows: 3, artworkSize: .l)
+        expanded.columns = 10
+        expanded.rows = 10
+        let unlocked = expanded.clamped(to: .unlocked)
+        #expect(unlocked.columns == 10)
+        #expect(unlocked.rows == 10)
+
+        let overUnlocked = ShelfSettings(columns: 12, rows: 15, artworkSize: .l, limits: .unlocked)
+        #expect(overUnlocked.columns == 10)
+        #expect(overUnlocked.rows == 10)
+
+        // デフォルト(.current = .free)でクランプすると4×3に収まる
+        let backToFree = unlocked.clamped()
+        #expect(backToFree.columns == 4)
+        #expect(backToFree.rows == 3)
+    }
+}
