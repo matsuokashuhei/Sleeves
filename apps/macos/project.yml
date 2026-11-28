@@ -51,6 +51,7 @@ targets:
       - Shared/ShelfLimits.swift
       - Shared/ShelfPluginModel.swift
       - Shared/ShelfSettings.swift
+      - Shared/ShareWatermarkLayout.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cacheandbuffer.Sleeves.tests

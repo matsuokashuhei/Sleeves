@@ -44,6 +44,20 @@ struct ShelfShareView: View {
     let slots: [MediaEntry?]
     /// entry.id → ジャケット画像(レンダリング前に全件await済み)
     let artworks: [String: NSImage]
+    /// 右下に重ねるアプリアイコンの透かし。nilのときは透かしを描画しない
+    let watermarkIcon: NSImage?
+
+    init(
+        settings: ShelfSettings,
+        slots: [MediaEntry?],
+        artworks: [String: NSImage],
+        watermarkIcon: NSImage? = NSImage(named: AppIconManager.AppIconPreset.default.assetName)
+    ) {
+        self.settings = settings
+        self.slots = slots
+        self.artworks = artworks
+        self.watermarkIcon = watermarkIcon
+    }
 
     var body: some View {
         // グリッドの間隔・余白はshelfGridと同じくsettingsから計算する
@@ -96,6 +110,8 @@ struct ShelfShareView: View {
             ShelfPluginRegistry.slotContentOffset(
                 slot: $0, resolved: resolvedShelf)
         }
+        let transparentRegions = ShelfPluginRegistry.transparentRegions(
+            resolved: resolvedShelf)
 
         LazyVGrid(columns: columns, spacing: rowSpacing) {
             ForEach(slots.indices, id: \.self) { index in
@@ -147,9 +163,32 @@ struct ShelfShareView: View {
         .frame(width: width, height: height)
         // 窓の透明切り欠き(shelfTransparentRegions。例: Record Rackの
         // 台座両脇)はスナップショットにも同じ形で反映する
-        .clipShape(WindowNotchShape(
-            regions: ShelfPluginRegistry.transparentRegions(
-                resolved: resolvedShelf)))
+        .clipShape(WindowNotchShape(regions: transparentRegions))
+        // 透かしはclipShapeの後に重ねることで切り欠きに削られないようにする
+        .overlay(alignment: .bottomTrailing) {
+            if let watermarkIcon {
+                let layout = ShareWatermarkLayout.compute(
+                    canvasSize: CGSize(width: width, height: height),
+                    transparentRegions: transparentRegions
+                )
+                Image(nsImage: watermarkIcon)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(width: layout.size, height: layout.size)
+                    .clipShape(RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous)
+                            .strokeBorder(.white.opacity(0.28), lineWidth: 0.5)
+                    }
+                    .compositingGroup()
+                    .opacity(layout.opacity)
+                    .shadow(color: .black.opacity(0.28), radius: 3, y: 1)
+                    .padding(.trailing, layout.trailingMargin)
+                    .padding(.bottom, layout.bottomMargin)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 }
 

@@ -1057,10 +1057,18 @@ struct ShelfView: View {
                 }
             }
             Self.logger.notice("share artwork collection done: loaded=\(artworks.count, privacy: .public)/\(visibleEntries.count, privacy: .public) shelf=\(self.shelfID, privacy: .public)")
+            let watermarkAssetName = AppIconManager.AppIconPreset.default.assetName
+            let watermarkIcon = NSImage(named: watermarkAssetName)
+            if watermarkIcon != nil {
+                Self.logger.notice("share watermark icon loaded: asset=\(watermarkAssetName, privacy: .public) shelf=\(self.shelfID, privacy: .public)")
+            } else {
+                Self.logger.error("share watermark icon missing: asset=\(watermarkAssetName, privacy: .public) shelf=\(self.shelfID, privacy: .public)")
+            }
             let renderer = ImageRenderer(content: ShelfShareView(
                 settings: self.store.settings,
                 slots: slots,
-                artworks: artworks
+                artworks: artworks,
+                watermarkIcon: watermarkIcon
             ))
             // Retina解像度(2x)で書き出す
             renderer.scale = 2
