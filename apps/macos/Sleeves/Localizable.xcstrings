@@ -5915,6 +5915,196 @@
           }
         }
       }
+    },
+    "Adjust shelf count, size, and style — Store Shelf, Wood Ledges, or Record Rack." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棚の数・サイズ・スタイル（ストア棚 / 木製棚 / レコードラック）を自由に切り替え。"
+          }
+        }
+      }
+    },
+    "Back" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "戻る"
+          }
+        }
+      }
+    },
+    "Click any sleeve to play or pause your music instantly." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジャケットをクリックするだけで、すぐに再生・一時停止できます。"
+          }
+        }
+      }
+    },
+    "Customize the app icon freely with built-in sleeves or your own image." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリアイコンも内蔵デザインや好きな画像へ自由にカスタマイズ。"
+          }
+        }
+      }
+    },
+    "Drag & drop albums or playlists from Apple Music or Spotify onto the shelf." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music や Spotify からアルバム・プレイリストを棚へドラッグ＆ドロップ。"
+          }
+        }
+      }
+    },
+    "Drag records directly on the shelf to reorder your collection anytime." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "棚の上でレコードをドラッグすれば、いつでも並べ替えできます。"
+          }
+        }
+      }
+    },
+    "Drop & Play" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並べて、聴く"
+          }
+        }
+      }
+    },
+    "Make It Yours" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "自分だけの棚に"
+          }
+        }
+      }
+    },
+    "Multiple shelves · Adjustable size" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "複数シェルフ対応・サイズ調整可能"
+          }
+        }
+      }
+    },
+    "Next" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "次へ"
+          }
+        }
+      }
+    },
+    "Reorder" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並べ替え"
+          }
+        }
+      }
+    },
+    "Share & Style" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェアして、彩る"
+          }
+        }
+      }
+    },
+    "Share a framed snapshot of your record shelf to social media." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "お気に入りのレコード棚をそのままSNSへシェアできます。"
+          }
+        }
+      }
+    },
+    "Share Card" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェアカード"
+          }
+        }
+      }
+    },
+    "Skip" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スキップ"
+          }
+        }
+      }
+    },
+    "Start Listening" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "聴きはじめる"
+          }
+        }
+      }
+    },
+    "Tap to preview" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックでプレビュー"
+          }
+        }
+      }
+    },
+    "Welcome to Sleeves" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleevesへようこそ"
+          }
+        }
+      }
+    },
+    "Welcome to Sleeves…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleevesへようこそ…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
