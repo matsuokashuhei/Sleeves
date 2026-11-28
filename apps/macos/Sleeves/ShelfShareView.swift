@@ -25,11 +25,35 @@
 
 import SwiftUI
 import AppKit
+import os
 
 /// シェルフのスナップショット。storeから切り離した値だけを受け取る
 /// (@ObservedObjectを持たない = オフスクリーン1回描画なので
 ///  変更監視は要らない)
 struct ShelfShareView: View {
+
+    private static let logger = Logger(
+        subsystem: "com.cacheandbuffer.Sleeves", category: "UI"
+    )
+
+    /// 透かしブランドテキストに使うバンドル同梱フォントの PostScript 名
+    private static let watermarkFontPostScriptName = "Fraunces-SemiBold"
+
+    /// 透かしブランドテキストのフォントを解決する。
+    /// バンドル同梱の Fraunces-SemiBold がロードできない場合はシステムセリフ体へフォールバックする
+    private static func watermarkFont(size: CGFloat) -> Font {
+        if let nsFont = NSFont(name: watermarkFontPostScriptName, size: size) {
+            logger.info(
+                "watermark font loaded: name=\(watermarkFontPostScriptName, privacy: .public) size=\(size, privacy: .public)"
+            )
+            return Font(nsFont)
+        } else {
+            logger.error(
+                "watermark font failed to load: name=\(watermarkFontPostScriptName, privacy: .public) size=\(size, privacy: .public), falling back to system serif"
+            )
+            return .system(size: size, weight: .semibold, design: .serif)
+        }
+    }
 
     /// 共有アイテムに画像と一緒に添える宣伝メッセージ（英語固定・ローカライズなし）。
     static let shareMessage = "Now on my shelf #Sleeves"
@@ -173,22 +197,38 @@ struct ShelfShareView: View {
                     canvasSize: CGSize(width: width, height: height),
                     transparentRegions: transparentRegions
                 )
-                Image(nsImage: watermarkIcon)
-                    .resizable()
-                    .interpolation(.high)
-                    .aspectRatio(1, contentMode: .fit)
-                    .frame(width: layout.size, height: layout.size)
-                    .clipShape(RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous)
-                            .strokeBorder(.white.opacity(0.28), lineWidth: 0.5)
-                    }
-                    .compositingGroup()
-                    .opacity(layout.opacity)
-                    .shadow(color: .black.opacity(0.28), radius: 3, y: 1)
-                    .padding(.trailing, layout.trailingMargin)
-                    .padding(.bottom, layout.bottomMargin)
-                    .allowsHitTesting(false)
+                let isWallActive = resolvedShelf.contains { $0.plugin is WallPlugin }
+                let isDarkBackground = isWallActive && WallPlugin.wall(in: settings).isDark
+                // Webサイトのブランドカラー準拠: 暗い壁は --ink-inverse (#F7F2E9)、それ以外は --ink-primary (#231D18)
+                let textColor = isDarkBackground
+                    ? Color(red: 0xF7 / 255.0, green: 0xF2 / 255.0, blue: 0xE9 / 255.0)
+                    : Color(red: 0x23 / 255.0, green: 0x1D / 255.0, blue: 0x18 / 255.0)
+                HStack(alignment: .center, spacing: layout.iconTextSpacing) {
+                    Image(nsImage: watermarkIcon)
+                        .resizable()
+                        .interpolation(.high)
+                        .aspectRatio(1, contentMode: .fit)
+                        .frame(width: layout.size, height: layout.size)
+                        .clipShape(RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: layout.cornerRadius, style: .continuous)
+                                .strokeBorder(.white.opacity(0.28), lineWidth: 0.5)
+                        }
+                    Text(verbatim: "Sleeves")
+                        .font(Self.watermarkFont(size: layout.fontSize))
+                        .tracking(layout.tracking)
+                        .foregroundStyle(textColor)
+                }
+                .compositingGroup()
+                .opacity(layout.opacity)
+                .shadow(
+                    color: isDarkBackground ? .black.opacity(0.22) : .white.opacity(0.25),
+                    radius: 2,
+                    y: isDarkBackground ? 1 : 0
+                )
+                .padding(.trailing, layout.trailingMargin)
+                .padding(.bottom, layout.bottomMargin)
+                .allowsHitTesting(false)
             }
         }
     }

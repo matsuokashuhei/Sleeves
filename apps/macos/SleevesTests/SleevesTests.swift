@@ -1035,12 +1035,17 @@ struct ShareWatermarkLayoutTests {
             canvasSize: CGSize(width: 200, height: 180),
             transparentRegions: []
         )
+        // size = 24 -> fontSize = (24 * 20 / 34).rounded() = 14
+        // iconTextSpacing = max(6, (24 * 11 / 34).rounded()) = 8
         let expectedCornerRadius: CGFloat = 24 * (185.0 / 824.0)
         #expect(layout.size == 24)
         #expect(layout.cornerRadius == expectedCornerRadius)
+        #expect(layout.fontSize == 14)
+        #expect(layout.iconTextSpacing == 8)
+        #expect(layout.tracking == 14 * -0.02)
         #expect(layout.trailingMargin == 10)
         #expect(layout.bottomMargin == 10)
-        #expect(layout.opacity == 0.7)
+        #expect(layout.opacity == 0.8)
     }
 
     @Test func mediumCanvasScalesProportionally() {
@@ -1049,13 +1054,18 @@ struct ShareWatermarkLayoutTests {
             transparentRegions: []
         )
         // shortSide = 400 -> (400 * 0.085).rounded() = 34
+        // fontSize = (34 * 20 / 34).rounded() = 20
+        // iconTextSpacing = max(6, (34 * 11 / 34).rounded()) = 11
         // baseMargin = max(10, (34 * 0.35).rounded()) = 12
         let expectedCornerRadius: CGFloat = 34 * (185.0 / 824.0)
         #expect(layout.size == 34)
         #expect(layout.cornerRadius == expectedCornerRadius)
+        #expect(layout.fontSize == 20)
+        #expect(layout.iconTextSpacing == 11)
+        #expect(layout.tracking == 20 * -0.02)
         #expect(layout.trailingMargin == 12)
         #expect(layout.bottomMargin == 12)
-        #expect(layout.opacity == 0.7)
+        #expect(layout.opacity == 0.8)
     }
 
     @Test func largeCanvasClampsSizeTo44() {
@@ -1063,13 +1073,18 @@ struct ShareWatermarkLayoutTests {
             canvasSize: CGSize(width: 1200, height: 800),
             transparentRegions: []
         )
+        // size = 44 -> fontSize = (44 * 20 / 34).rounded() = 26
+        // iconTextSpacing = max(6, (44 * 11 / 34).rounded()) = 14
         // baseMargin = max(10, (44 * 0.35).rounded()) = 15
         let expectedCornerRadius: CGFloat = 44 * (185.0 / 824.0)
         #expect(layout.size == 44)
         #expect(layout.cornerRadius == expectedCornerRadius)
+        #expect(layout.fontSize == 26)
+        #expect(layout.iconTextSpacing == 14)
+        #expect(layout.tracking == 26 * -0.02)
         #expect(layout.trailingMargin == 15)
         #expect(layout.bottomMargin == 15)
-        #expect(layout.opacity == 0.7)
+        #expect(layout.opacity == 0.8)
     }
 
     @Test func bottomRightNotchShiftsTrailingMarginOnly() {
