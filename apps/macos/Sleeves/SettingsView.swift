@@ -307,12 +307,12 @@ private struct ShelfPickers: View {
         }
         .pickerStyle(.segmented)
         Picker("Columns", selection: columnsSelection) {
-            ForEach(1...ShelfSettings.maxDimension, id: \.self) { n in
+            ForEach(1...ShelfLimits.current.maxColumns, id: \.self) { n in
                 Text("\(n) columns").tag(n)
             }
         }
         Picker("Rows", selection: rowsSelection) {
-            ForEach(1...ShelfSettings.maxDimension, id: \.self) { n in
+            ForEach(1...ShelfLimits.current.maxRows, id: \.self) { n in
                 Text("\(n) rows").tag(n)
             }
         }

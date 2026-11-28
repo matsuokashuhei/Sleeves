@@ -374,11 +374,12 @@ final class ShelfStore: ObservableObject {
     /// スライダー等の連続変更には使わないこと(毎tickディスク書き込みと
     /// ログ洪水になる)。そういう経路はupdateSettingsTransient+commitSettings。
     func updateSettings(_ newSettings: ShelfSettings) {
-        guard newSettings != settings else { return }
-        logSettingsChange(from: settings, to: newSettings)
-        settings = newSettings
-        persistedSettings = newSettings
-        ShelfSettings.saveToDisk(newSettings, shelfID: shelfID)
+        let normalized = newSettings.clamped()
+        guard normalized != settings else { return }
+        logSettingsChange(from: settings, to: normalized)
+        settings = normalized
+        persistedSettings = normalized
+        ShelfSettings.saveToDisk(normalized, shelfID: shelfID)
     }
 
     /// settingsをメモリ上だけ更新する(永続化・変更ログなし)。
@@ -386,8 +387,9 @@ final class ShelfStore: ObservableObject {
     /// 設定画面のスライダーのように高頻度に変わる経路用。
     /// 一連の編集が終わったら必ずcommitSettings()を呼んで永続化する
     func updateSettingsTransient(_ newSettings: ShelfSettings) {
-        guard newSettings != settings else { return }
-        settings = newSettings
+        let normalized = newSettings.clamped()
+        guard normalized != settings else { return }
+        settings = normalized
     }
 
     /// updateSettingsTransientで進めたsettingsを確定・永続化する。
@@ -470,6 +472,39 @@ final class ShelfStore: ObservableObject {
                 // (毎回増やすと全エントリの.taskがそのたびに再起動する)
                 artworkRevision += 1
             }
+        }
+    }
+}
+
+// MARK: - ShelfSettings 永続化(ShelfStore のディレクトリ配置に依存)
+
+extension ShelfSettings {
+
+    /// 設定はシェルフごとに Shelves/<shelfID>/settings.json に保存する
+    static func fileURL(shelfID: String) -> URL {
+        ShelfStore.shelfDirectory(shelfID).appendingPathComponent("settings.json")
+    }
+
+    static func loadFromDisk(shelfID: String) -> ShelfSettings {
+        do {
+            let data = try Data(contentsOf: fileURL(shelfID: shelfID))
+            let settings = try JSONDecoder().decode(ShelfSettings.self, from: data)
+            logger.notice("settings.json loaded (shelf=\(shelfID, privacy: .public)): columns=\(settings.columns, privacy: .public) rows=\(settings.rows, privacy: .public) artworkSize=\(settings.artworkSize.rawValue, privacy: .public) shelfStyle=\(settings.shelfStyle.rawValue, privacy: .public) colGap=\(settings.columnSpacing, privacy: .public) rowGap=\(settings.rowSpacing, privacy: .public) edgePad=\(settings.edgePadding, privacy: .public) topPad=\(settings.topPadding, privacy: .public) bottomPad=\(settings.bottomPadding, privacy: .public) confirmDelete=\(settings.confirmDelete, privacy: .public) plugins=\(settings.pluginSummary, privacy: .public)")
+            return settings
+        } catch {
+            // 初回起動やファイル破損時は既定値。読めなくても既定値で動作継続する。
+            logger.notice("settings.json not readable (shelf=\(shelfID, privacy: .public)), using defaults: \(error.localizedDescription, privacy: .public)")
+            return .default
+        }
+    }
+
+    static func saveToDisk(_ settings: ShelfSettings, shelfID: String) {
+        do {
+            let data = try JSONEncoder().encode(settings)
+            try data.write(to: fileURL(shelfID: shelfID), options: .atomic)
+            logger.notice("settings.json saved (shelf=\(shelfID, privacy: .public)): columns=\(settings.columns, privacy: .public) rows=\(settings.rows, privacy: .public) artworkSize=\(settings.artworkSize.rawValue, privacy: .public) shelfStyle=\(settings.shelfStyle.rawValue, privacy: .public) colGap=\(settings.columnSpacing, privacy: .public) rowGap=\(settings.rowSpacing, privacy: .public) edgePad=\(settings.edgePadding, privacy: .public) topPad=\(settings.topPadding, privacy: .public) bottomPad=\(settings.bottomPadding, privacy: .public) confirmDelete=\(settings.confirmDelete, privacy: .public) plugins=\(settings.pluginSummary, privacy: .public)")
+        } catch {
+            logger.error("settings.json save failed: \(error.localizedDescription, privacy: .public)")
         }
     }
 }
