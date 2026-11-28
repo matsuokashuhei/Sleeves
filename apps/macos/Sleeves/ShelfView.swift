@@ -1119,7 +1119,7 @@ struct ShelfView: View {
                 of: contentView,
                 preferredEdge: contentView.isFlipped ? .maxY : .minY
             )
-            Self.logger.notice("share picker shown: shelf=\(self.shelfID, privacy: .public) anchor=\(NSStringFromRect(anchor), privacy: .public) flipped=\(contentView.isFlipped, privacy: .public)")
+            Self.logger.notice("share picker shown: shelf=\(self.shelfID, privacy: .public) url=\(ShelfShareView.appURL.absoluteString, privacy: .public) anchor=\(NSStringFromRect(anchor), privacy: .public) flipped=\(contentView.isFlipped, privacy: .public)")
         }
     }
 
