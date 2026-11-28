@@ -110,6 +110,19 @@ struct WallPlugin: ShelfPlugin {
             }
         }
 
+        /// 暗い壁かどうか（共有透かしテキスト等の明暗切替に使う）
+        var isDark: Bool {
+            switch self {
+            case .charcoal, .blackboard, .billiardFelt:
+                return true
+            case .cream, .warmGray,
+                 .paperWhite, .paperKraft, .paperRecycled, .paperNewsprint,
+                 .paperLaid, .paperCoated, .concrete,
+                 .orangeWool, .fadedBlue, .amberWeave, .grayLinen:
+                return false
+            }
+        }
+
         /// テクスチャ壁の場合のアセット名(単色グラデ壁はnil)
         var textureAsset: String? {
             switch self {
