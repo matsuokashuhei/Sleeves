@@ -5,6 +5,7 @@
 //  Created by Shuhei Matsuoka on 2026/10/18.
 //
 
+import AppKit
 import SwiftUI
 import os
 
@@ -61,6 +62,14 @@ struct SleevesApp: App {
                     logger.error("catalog-test FAILED: \(String(describing: error), privacy: .public)")
                 }
             }
+        } else if let outputPath = Self.sharePreviewArgument() {
+            updaterController = nil
+            let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "SharePreview")
+            logger.notice("share-preview start output=\(outputPath, privacy: .public)")
+            Task { @MainActor in
+                let exitCode = await Self.runSharePreview(outputPath: outputPath, logger: logger)
+                exit(exitCode)
+            }
         } else {
             updaterController = UpdateController()
         }
@@ -72,6 +81,68 @@ struct SleevesApp: App {
             return nil
         }
         return args[i + 1]
+    }
+
+    private static func sharePreviewArgument() -> String? {
+        let args = ProcessInfo.processInfo.arguments
+        guard let i = args.firstIndex(of: "--share-preview"), args.indices.contains(i + 1) else {
+            return nil
+        }
+        return args[i + 1]
+    }
+
+    @MainActor
+    private static func runSharePreview(outputPath: String, logger: Logger) async -> Int32 {
+        let manager = ShelfManager.shared
+        let store = manager.store(for: manager.primaryShelfID)
+        let slots = store.paddedSlots()
+        let visibleEntries = slots.compactMap { $0 }
+        logger.notice("share-preview artwork collection started: shelf=\(store.shelfID, privacy: .public) entries=\(visibleEntries.count, privacy: .public)")
+        var artworks: [String: NSImage] = [:]
+        for entry in visibleEntries {
+            if let image = await ShelfStore.artworkImage(for: entry) {
+                artworks[entry.id] = image
+            }
+        }
+        logger.notice("share-preview artwork collection done: loaded=\(artworks.count, privacy: .public)/\(visibleEntries.count, privacy: .public)")
+
+        let watermarkAssetName = AppIconManager.AppIconPreset.default.assetName
+        let watermarkIcon = NSImage(named: watermarkAssetName)
+        if watermarkIcon != nil {
+            logger.notice("share-preview watermark icon loaded: asset=\(watermarkAssetName, privacy: .public)")
+        } else {
+            logger.error("share-preview watermark icon missing: asset=\(watermarkAssetName, privacy: .public)")
+        }
+
+        let renderer = ImageRenderer(content: ShelfShareView(
+            settings: store.settings,
+            slots: slots,
+            artworks: artworks,
+            watermarkIcon: watermarkIcon
+        ))
+        renderer.scale = 2
+        guard let cgImage = renderer.cgImage else {
+            logger.error("share-preview render failed: cgImage=nil")
+            return 1
+        }
+        let rep = NSBitmapImageRep(cgImage: cgImage)
+        guard let pngData = rep.representation(using: .png, properties: [:]) else {
+            logger.error("share-preview PNG encoding failed")
+            return 1
+        }
+        let outputURL = URL(fileURLWithPath: outputPath)
+        do {
+            try FileManager.default.createDirectory(
+                at: outputURL.deletingLastPathComponent(),
+                withIntermediateDirectories: true
+            )
+            try pngData.write(to: outputURL, options: .atomic)
+            logger.notice("share-preview OK: path=\(outputPath, privacy: .public) pixels=\(cgImage.width, privacy: .public)x\(cgImage.height, privacy: .public) bytes=\(pngData.count, privacy: .public)")
+            return 0
+        } catch {
+            logger.error("share-preview write failed: path=\(outputPath, privacy: .public) error=\(String(describing: error), privacy: .public)")
+            return 1
+        }
     }
 
     var body: some Scene {

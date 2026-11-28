@@ -48,6 +48,7 @@ targets:
       - Shared/MediaEntry.swift
       - Shared/AppIconImageProcessor.swift
       - Shared/ShowcaseCatalog.swift
+      - Shared/ShareWatermarkLayout.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cacheandbuffer.Sleeves.tests

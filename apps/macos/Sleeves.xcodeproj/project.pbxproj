@@ -29,6 +29,7 @@
 		6189E5ADE16F4EA01A2AC4D8 /* ShowcaseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1244DE182653689F107D8C /* ShowcaseCatalog.swift */; };
 		6B4044DBC6FA6E472AF352B7 /* EdgeWearPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A68BF0B3EFB56E7A67F01AC /* EdgeWearPlugin.swift */; };
 		6C94F3F0277E666C2582AFCB /* MediaCatalogClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF41B33FA65823328513F71D /* MediaCatalogClient.swift */; };
+		6E4A486DA84736CF585B9B32 /* ShareWatermarkLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D743F9CF27C549CC0B41593 /* ShareWatermarkLayout.swift */; };
 		6FBE45B914FD317B904F745B /* ShelfSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */; };
 		749DACE5D49DB33ED66025CF /* ShelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89450E30E25685549753D22E /* ShelfView.swift */; };
 		7D92F661ADBDAF268398EAC9 /* AppIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E90202CD008FCAD8D992A07 /* AppIconManager.swift */; };
@@ -49,6 +50,7 @@
 		E2212A64E8471BBC35455810 /* ShowcaseMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */; };
 		E540364A4E59BF9CF365B764 /* ShelfShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50AD9960C77F8436E947F99 /* ShelfShareView.swift */; };
 		E93F1FD460B4040AAA844D06 /* SleevesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A36145D49F625C035F8E32 /* SleevesTests.swift */; };
+		F249D40BCAC2E70268EF5CC3 /* ShareWatermarkLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D743F9CF27C549CC0B41593 /* ShareWatermarkLayout.swift */; };
 		F77B8FB0261C233F5B13803D /* StoreShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC4471CBB5F71E05376E8143 /* StoreShelfPlugin.swift */; };
 		F8CA5E58AC015EEFFDA417FD /* ShelfManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B977B4E0818D38B502CB9DD8 /* ShelfManager.swift */; };
 		F98A001F6F823EA07106B9E0 /* MediaEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3539282E2D00D87494F193BB /* MediaEntry.swift */; };
@@ -77,6 +79,7 @@
 		746AFC0300C12CB0FE1CF9E9 /* WindowGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowGlass.swift; sourceTree = "<group>"; };
 		74E8B7D55244864A35A382B1 /* PlaylistPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistPlayer.swift; sourceTree = "<group>"; };
 		7D61716AFDCBE9D7F67BCA23 /* SunFadePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SunFadePlugin.swift; sourceTree = "<group>"; };
+		7D743F9CF27C549CC0B41593 /* ShareWatermarkLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareWatermarkLayout.swift; sourceTree = "<group>"; };
 		86407140750ACB1C2D7B77D9 /* RackShelfPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RackShelfPlugin.swift; sourceTree = "<group>"; };
 		89450E30E25685549753D22E /* ShelfView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfView.swift; sourceTree = "<group>"; };
 		89F883757235264E2B9B39AB /* YellowingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YellowingPlugin.swift; sourceTree = "<group>"; };
@@ -133,6 +136,7 @@
 				3539282E2D00D87494F193BB /* MediaEntry.swift */,
 				9DC6AC4B510D4A4D2DA56E46 /* PlaybackEngine.swift */,
 				74E8B7D55244864A35A382B1 /* PlaylistPlayer.swift */,
+				7D743F9CF27C549CC0B41593 /* ShareWatermarkLayout.swift */,
 				B977B4E0818D38B502CB9DD8 /* ShelfManager.swift */,
 				333C11AB6C03887645FBD8FE /* ShelfPluginModel.swift */,
 				53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */,
@@ -334,6 +338,7 @@
 			files = (
 				84C197951D02632320A6551B /* AppIconImageProcessor.swift in Sources */,
 				F98A001F6F823EA07106B9E0 /* MediaEntry.swift in Sources */,
+				F249D40BCAC2E70268EF5CC3 /* ShareWatermarkLayout.swift in Sources */,
 				0650668DA5DA907EE27648A6 /* ShowcaseCatalog.swift in Sources */,
 				E93F1FD460B4040AAA844D06 /* SleevesTests.swift in Sources */,
 			);
@@ -359,6 +364,7 @@
 				5A420E873AEBABBA2682661E /* RingWearPlugin.swift in Sources */,
 				2C8A74353F64306FDF11B7C7 /* ScuffsPlugin.swift in Sources */,
 				310FFDE0F22927F2D9523CB3 /* SettingsView.swift in Sources */,
+				6E4A486DA84736CF585B9B32 /* ShareWatermarkLayout.swift in Sources */,
 				F8CA5E58AC015EEFFDA417FD /* ShelfManager.swift in Sources */,
 				1D8A876EFBFA213D26A1867C /* ShelfPluginModel.swift in Sources */,
 				3C11C692A4C70FE83F933285 /* ShelfPlugins.swift in Sources */,

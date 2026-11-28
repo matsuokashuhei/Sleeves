@@ -1026,3 +1026,74 @@ struct ShowcaseCatalogTests {
     }
 }
 #endif
+
+/// ShareWatermarkLayout(Shared/ShareWatermarkLayout.swift)の寸法・切り欠き回避テスト
+struct ShareWatermarkLayoutTests {
+
+    @Test func smallCanvasClampsSizeTo24() {
+        let layout = ShareWatermarkLayout.compute(
+            canvasSize: CGSize(width: 200, height: 180),
+            transparentRegions: []
+        )
+        let expectedCornerRadius: CGFloat = 24 * (185.0 / 824.0)
+        #expect(layout.size == 24)
+        #expect(layout.cornerRadius == expectedCornerRadius)
+        #expect(layout.trailingMargin == 10)
+        #expect(layout.bottomMargin == 10)
+        #expect(layout.opacity == 0.7)
+    }
+
+    @Test func mediumCanvasScalesProportionally() {
+        let layout = ShareWatermarkLayout.compute(
+            canvasSize: CGSize(width: 600, height: 400),
+            transparentRegions: []
+        )
+        // shortSide = 400 -> (400 * 0.085).rounded() = 34
+        // baseMargin = max(10, (34 * 0.35).rounded()) = 12
+        let expectedCornerRadius: CGFloat = 34 * (185.0 / 824.0)
+        #expect(layout.size == 34)
+        #expect(layout.cornerRadius == expectedCornerRadius)
+        #expect(layout.trailingMargin == 12)
+        #expect(layout.bottomMargin == 12)
+        #expect(layout.opacity == 0.7)
+    }
+
+    @Test func largeCanvasClampsSizeTo44() {
+        let layout = ShareWatermarkLayout.compute(
+            canvasSize: CGSize(width: 1200, height: 800),
+            transparentRegions: []
+        )
+        // baseMargin = max(10, (44 * 0.35).rounded()) = 15
+        let expectedCornerRadius: CGFloat = 44 * (185.0 / 824.0)
+        #expect(layout.size == 44)
+        #expect(layout.cornerRadius == expectedCornerRadius)
+        #expect(layout.trailingMargin == 15)
+        #expect(layout.bottomMargin == 15)
+        #expect(layout.opacity == 0.7)
+    }
+
+    @Test func bottomRightNotchShiftsTrailingMarginOnly() {
+        let canvas = CGSize(width: 600, height: 400)
+        let leftNotch = CGRect(x: 0, y: 340, width: 48, height: 60)
+        let topRightNotch = CGRect(x: 540, y: 0, width: 60, height: 40)
+        let innerRegion = CGRect(x: 200, y: 200, width: 80, height: 80)
+        let emptyNotch = CGRect(x: 600, y: 400, width: 0, height: 0)
+
+        let unaffected = ShareWatermarkLayout.compute(
+            canvasSize: canvas,
+            transparentRegions: [leftNotch, topRightNotch, innerRegion, emptyNotch]
+        )
+        #expect(unaffected.trailingMargin == 12)
+        #expect(unaffected.bottomMargin == 12)
+
+        let rightNotchSmall = CGRect(x: 560, y: 360, width: 40, height: 40)
+        let rightNotchLarge = CGRect(x: 540, y: 350, width: 60, height: 50)
+        let shifted = ShareWatermarkLayout.compute(
+            canvasSize: canvas,
+            transparentRegions: [leftNotch, rightNotchSmall, rightNotchLarge]
+        )
+        let expectedTrailingMargin: CGFloat = 60 + 12
+        #expect(shifted.trailingMargin == expectedTrailingMargin)
+        #expect(shifted.bottomMargin == 12)
+    }
+}
