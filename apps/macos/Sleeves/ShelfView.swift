@@ -59,6 +59,8 @@ struct ShelfView: View {
     /// ウィンドウのObjectIdentifierをキーにしたレジストリで
     /// 「窓ごと1組」を保証し、張り直し時に旧セットごと剥がす
     private static var monitorsByWindow = [ObjectIdentifier: WindowMonitorSet]()
+    /// 起動時のオンボーディング自動表示判定を1回だけに制限するフラグ
+    private static var hasEvaluatedOnboardingLaunch = false
     /// ドロップ追加の失敗(重複/満杯/取得エラー)をアラートで出すための
     /// メッセージ。非nilの間ダイアログを表示する。
     @State private var addError: String?
@@ -287,6 +289,9 @@ struct ShelfView: View {
                 ShelfManager.shared.openShelfWindow = { id in
                     openWindow(id: "shelf", value: id)
                 }
+                ShelfManager.shared.openOnboardingWindow = {
+                    openWindow(id: "onboarding")
+                }
                 // 値を持たないウィンドウ(起動時やドックアイコンでシステムが
                 // 作るもの)はプライマリシェルフになる。プライマリが既に
                 // 開いているならこのウィンドウは重複なので自分を閉じる。
@@ -310,6 +315,20 @@ struct ShelfView: View {
                         // 窓が作られonAppearは走るので明示的に除く
                         if !ProcessInfo.processInfo.arguments.contains("--catalog-test") {
                             Task { await ShortcutInstaller.shared.checkAtLaunch() }
+                        }
+                        if !Self.hasEvaluatedOnboardingLaunch {
+                            Self.hasEvaluatedOnboardingLaunch = true
+                            let mode = OnboardingLaunchPolicy.shouldPresentOnLaunch(
+                                arguments: ProcessInfo.processInfo.arguments,
+                                hasCompleted: OnboardingStorage().hasCompleted
+                            )
+                            if mode != .none {
+                                Self.logger.notice("auto-presenting onboarding window: mode=\(mode.rawValue, privacy: .public)")
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                                    openWindow(id: "onboarding")
+                                    NSApp.activate()
+                                }
+                            }
                         }
                     }
                 }

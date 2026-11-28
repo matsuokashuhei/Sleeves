@@ -22,6 +22,8 @@ final class ShelfManager: ObservableObject {
     /// openWindow(id:value:)を保持する(⇧⌘Nコマンドなど環境が
     /// 取れない場所から開くための退避。引数はシェルフID)
     var openShelfWindow: ((String) -> Void)?
+    /// オンボーディングウィンドウを開くアクション(メニューコマンドから開くための退避)
+    var openOnboardingWindow: (() -> Void)?
 
     private var stores: [String: ShelfStore] = [:]
     /// 現在開いているシェルフウィンドウのID。

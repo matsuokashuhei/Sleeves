@@ -188,7 +188,31 @@ struct SleevesApp: App {
                     }
                 }
             }
+            CommandGroup(before: .help) {
+                Button("Welcome to Sleeves…") {
+                    let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "Onboarding")
+                    logger.notice("menu: Welcome to Sleeves clicked")
+                    if let openOnboardingWindow = ShelfManager.shared.openOnboardingWindow {
+                        openOnboardingWindow()
+                    } else {
+                        logger.error("Welcome to Sleeves: openOnboardingWindow action not installed")
+                    }
+                }
+            }
         }
+
+        // オンボーディング画面。初回起動時またはメニューの「Welcome to Sleeves…」から開く
+        Window("Welcome to Sleeves", id: "onboarding") {
+            OnboardingView(
+                launchMode: OnboardingLaunchPolicy.shouldPresentOnLaunch(
+                    arguments: ProcessInfo.processInfo.arguments,
+                    hasCompleted: OnboardingStorage().hasCompleted
+                )
+            )
+        }
+        .restorationBehavior(.disabled)
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
 
         // 設定画面。シェルフ右上のツールバー(3点リーダー)→「Settings…」から開く
         // (SettingsシーンのCmd+,は廃止)。編集対象は最後にキーになった
