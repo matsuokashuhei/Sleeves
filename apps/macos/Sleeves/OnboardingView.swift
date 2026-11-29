@@ -410,6 +410,7 @@ struct OnboardingView: View {
                 .shadow(color: .black.opacity(0.18), radius: 3, y: 1.5)
             }
             .buttonStyle(.plain)
+            .focusEffectDisabled()
             .help("Click to try playing and pausing")
 
             VStack(alignment: .leading, spacing: 4) {
@@ -573,10 +574,11 @@ struct OnboardingView: View {
                             endPoint: .bottom
                         )
                     )
-                    .frame(height: 8)
+                    .frame(width: 228, height: 8)
                     .padding(.horizontal, 8)
                     .padding(.bottom, 10)
             }
+            .fixedSize(horizontal: true, vertical: false)
             .background(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .fill(Color(nsColor: .controlBackgroundColor).opacity(0.55))
