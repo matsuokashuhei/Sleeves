@@ -229,12 +229,14 @@ struct RackShelfPlugin: ShelfPlugin {
     private static let edgeHighlightOpacity: Double = 0.12
     /// 稜のハイライト色(温かみのある白。LedgeShelfPluginと同じ)
     private static let edgeHighlight = Color(red: 1, green: 0.96, blue: 0.88)
-    /// 背板の暗がり(木目の上に掛ける黒)と周辺減光
-    private static let backTopOpacity: Double = 0.55
-    private static let backBottomOpacity: Double = 0.42
-    private static let backVignetteTop: Double = 0.30
-    private static let backVignetteSide: Double = 0.22
-    private static let backVignetteBottom: Double = 0.16
+    /// 背板の暗がり(木目の上に掛ける黒)と周辺減光。
+    /// 内壁最奥(wallTopInner=0.75 / wallSideInner=0.62 / wallBottomInner=0.50)
+    /// より奥まって暗く沈みつつ、微かに木目が残るバランスに抑える
+    private static let backTopOpacity: Double = 0.76
+    private static let backBottomOpacity: Double = 0.66
+    private static let backVignetteTop: Double = 0.36
+    private static let backVignetteSide: Double = 0.26
+    private static let backVignetteBottom: Double = 0.20
     /// 天板上端の上面スリバ(上面が光を拾う表現)
     private static let topSliverOpacity: Double = 0.30
     /// 台輪(後退した台座): 高さはbottomPaddingの3.5割と
