@@ -5915,6 +5915,156 @@
           }
         }
       }
+    },
+    "Apple Music" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music"
+          }
+        }
+      }
+    },
+    "Click any sleeve to play or pause your music instantly." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ジャケットをクリックするだけで、すぐに再生・一時停止できます。"
+          }
+        }
+      }
+    },
+    "Click to try playing and pausing" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリックして再生・一時停止を試す"
+          }
+        }
+      }
+    },
+    "Dismiss" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
+    "Drag & drop albums or playlists from Apple Music or Spotify onto the shelf." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music や Spotify からアルバム・プレイリストを棚へドラッグ＆ドロップ。"
+          }
+        }
+      }
+    },
+    "Drop & Play" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並べて、聴く"
+          }
+        }
+      }
+    },
+    "Get Started" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "はじめる"
+          }
+        }
+      }
+    },
+    "Not Now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あとで"
+          }
+        }
+      }
+    },
+    "Love Your Shelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いいコレクションですね"
+          }
+        }
+      }
+    },
+    "Share your collection on social media." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたのレコード棚をソーシャルメディアでシェアしませんか。"
+          }
+        }
+      }
+    },
+    "Share Shelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェルフを共有"
+          }
+        }
+      }
+    },
+    "Spotify" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify"
+          }
+        }
+      }
+    },
+    "Welcome to Sleeves" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleevesへようこそ"
+          }
+        }
+      }
+    },
+    "Welcome to Sleeves…" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleevesへようこそ…"
+          }
+        }
+      }
+    },
+    "You can also share anytime from the top-right button." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右上のシェアボタンからいつでもシェアできます。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

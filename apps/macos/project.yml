@@ -16,7 +16,7 @@ settings:
     DEVELOPMENT_TEAM: CY4LJR5KMM
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.9.0"
+    MARKETING_VERSION: "0.10.0"
     CURRENT_PROJECT_VERSION: "1"
 targets:
   Sleeves:
@@ -52,6 +52,7 @@ targets:
       - Shared/ShelfPluginModel.swift
       - Shared/ShelfSettings.swift
       - Shared/ShareWatermarkLayout.swift
+      - Shared/OnboardingModel.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cacheandbuffer.Sleeves.tests
