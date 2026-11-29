@@ -625,22 +625,7 @@ private struct FullShelfShareStage: View {
                 )
 
             VStack(spacing: 0) {
-                HStack(spacing: 6) {
-                    Text("READY TO SHARE")
-                        .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
-                        .tracking(0.9)
-                        .foregroundStyle(LinerNotesPalette.accentRust)
-                        .padding(.horizontal, 6.5)
-                        .padding(.vertical, 2.5)
-                        .background(
-                            Capsule()
-                                .fill(LinerNotesPalette.accentRust.opacity(0.09))
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(LinerNotesPalette.accentRust.opacity(0.32), lineWidth: 0.8)
-                                )
-                        )
-
+                HStack {
                     Spacer()
 
                     Image(systemName: "square.and.arrow.up")
