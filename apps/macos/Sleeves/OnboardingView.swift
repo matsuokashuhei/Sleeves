@@ -121,10 +121,6 @@ final class OnboardingCoordinator: ObservableObject {
         Self.logger.notice(
             "share CTA clicked: targetShelf=\(shelfID ?? "nil", privacy: .public) isPreview=\(self.isPreview, privacy: .public)"
         )
-        if isPreview {
-            Self.logger.notice("share CTA in preview mode: dismissed cleanly without mutating UserDefaults")
-            return
-        }
 
         let targetID = shelfID ?? ShelfManager.shared.primaryShelfID
         if let action = shareShelfActions[targetID] {
