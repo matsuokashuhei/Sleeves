@@ -138,18 +138,19 @@ struct OnboardingView: View {
         HStack(spacing: 0) {
             leftRail
                 .frame(width: 210)
-                .background(DeckPalette.railBg)
+                .background(DeckPalette.railBg.ignoresSafeArea())
 
             Rectangle()
                 .fill(DeckPalette.hairline)
                 .frame(width: 1)
+                .ignoresSafeArea()
 
             rightStage
                 .frame(width: 429)
-                .background(stageBackground)
+                .background(stageBackground.ignoresSafeArea())
         }
         .frame(width: 640, height: 420)
-        .ignoresSafeArea()
+        .background(DeckWindowConfigurator())
         .preferredColorScheme(.dark)
         .focusable()
         .focusEffectDisabled()
@@ -1262,4 +1263,21 @@ private struct EqualizerBars: View {
             .frame(height: 11, alignment: .bottom)
         }
     }
+}
+
+private struct DeckWindowConfigurator: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            window.styleMask.insert(.fullSizeContentView)
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.isMovableByWindowBackground = true
+            window.center()
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
