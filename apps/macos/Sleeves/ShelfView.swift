@@ -287,6 +287,9 @@ struct ShelfView: View {
                 ShelfManager.shared.openShelfWindow = { id in
                     openWindow(id: "shelf", value: id)
                 }
+                OnboardingCoordinator.shared.openOnboardingWindow = {
+                    openWindow(id: "onboarding")
+                }
                 // 値を持たないウィンドウ(起動時やドックアイコンでシステムが
                 // 作るもの)はプライマリシェルフになる。プライマリが既に
                 // 開いているならこのウィンドウは重複なので自分を閉じる。
@@ -306,11 +309,25 @@ struct ShelfView: View {
                         }
                         // 起動時1回だけ再生用ショートカットの有無を確認し、
                         // 無ければインストールを案内する。
-                        // --catalog-test(CLI)でもdefaultLaunchBehaviorで
-                        // 窓が作られonAppearは走るので明示的に除く
-                        if !ProcessInfo.processInfo.arguments.contains("--catalog-test") {
+                        // --catalog-test(CLI)やオンボーディングプレビュー時は除く
+                        let args = ProcessInfo.processInfo.arguments
+                        if !args.contains("--catalog-test")
+                            && !OnboardingLaunchPolicy.isPreviewMode(arguments: args) {
                             Task { await ShortcutInstaller.shared.checkAtLaunch() }
                         }
+                        // ジャストインタイム・オンボーディングの起動時判定。
+                        // 全シェルフを走査して最初に満杯のシェルフIDを探す。
+                        let fullShelfID = ShelfManager.shared.shelfIDs.first { id in
+                            let slots = ShelfManager.shared.store(for: id).paddedSlots()
+                            return OnboardingLaunchPolicy.isShelfFull(
+                                occupiedCount: slots.compactMap { $0 }.count,
+                                capacity: slots.count
+                            )
+                        }
+                        OnboardingCoordinator.shared.evaluateAtLaunch(
+                            fullShelfID: fullShelfID,
+                            arguments: args
+                        )
                     }
                 }
                 // 重複ウィンドウ(自己クローズする側)は登録しない。
@@ -318,6 +335,10 @@ struct ShelfView: View {
                 // 本来のプライマリウィンドウの登録まで解除してしまう
                 if !isDuplicateWindow {
                     ShelfManager.shared.noteWindowOpened(shelfID)
+                    OnboardingCoordinator.shared.registerShareAction(for: shelfID) {
+                        self.windowBox.window?.makeKeyAndOrderFront(nil)
+                        self.shareShelf()
+                    }
                 }
             }
             .onDisappear {
@@ -328,6 +349,7 @@ struct ShelfView: View {
                 removeMonitors()
                 if !isDuplicateWindow {
                     ShelfManager.shared.noteWindowClosed(shelfID)
+                    OnboardingCoordinator.shared.unregisterShareAction(for: shelfID)
                 }
             }
     }

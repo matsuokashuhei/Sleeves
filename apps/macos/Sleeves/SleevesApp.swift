@@ -188,6 +188,11 @@ struct SleevesApp: App {
                     }
                 }
             }
+            CommandGroup(replacing: .help) {
+                Button("Welcome to Sleeves…") {
+                    OnboardingCoordinator.shared.openManualInitial()
+                }
+            }
         }
 
         // 設定画面。シェルフ右上のツールバー(3点リーダー)→「Settings…」から開く
@@ -200,6 +205,16 @@ struct SleevesApp: App {
         // 作られない「部分復元」状態になることがあるため復元しない
         .restorationBehavior(.disabled)
         .windowResizability(.contentSize)
+
+        // ジャストインタイム・オンボーディング。初回起動時(2つの基本操作)と、
+        // 満杯シェルフがある場合の起動時(1/10確率でシェア提案)、または
+        // Helpメニューの「Welcome to Sleeves…」から開く。
+        Window("Welcome to Sleeves", id: "onboarding") {
+            OnboardingView()
+        }
+        .restorationBehavior(.disabled)
+        .windowResizability(.contentSize)
+        .windowStyle(.hiddenTitleBar)
     }
 }
 
