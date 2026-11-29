@@ -5926,22 +5926,12 @@
         }
       }
     },
-    "Click any sleeve to start or pause playback." : {
+    "Click any sleeve to play or pause your music instantly." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ジャケットをクリックして再生・一時停止できます。"
-          }
-        }
-      }
-    },
-    "Click to Play & Pause" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリックで再生・一時停止"
+            "value" : "ジャケットをクリックするだけで、すぐに再生・一時停止できます。"
           }
         }
       }
@@ -5966,22 +5956,22 @@
         }
       }
     },
-    "Drag & Drop Albums" : {
+    "Drag & drop albums or playlists from Apple Music or Spotify onto the shelf." : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アルバムをドラッグ＆ドロップ"
+            "value" : "Apple Music や Spotify からアルバム・プレイリストを棚へドラッグ＆ドロップ。"
           }
         }
       }
     },
-    "Drop albums or playlists onto the shelf." : {
+    "Drop & Play" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アルバムやプレイリストをシェルフへドロップ。"
+            "value" : "並べて、聴く"
           }
         }
       }
@@ -6002,16 +5992,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "あとで"
-          }
-        }
-      }
-    },
-    "Playing preview — click to pause" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再生中 — クリックで一時停止"
           }
         }
       }
@@ -6042,26 +6022,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Spotify"
-          }
-        }
-      }
-    },
-    "Try clicking the sleeve" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ジャケットをクリックして試す"
-          }
-        }
-      }
-    },
-    "Two quick gestures to get started." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "まずは2つの基本操作だけ。"
           }
         }
       }
