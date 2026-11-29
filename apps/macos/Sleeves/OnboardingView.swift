@@ -134,48 +134,45 @@ struct OnboardingView: View {
     @FocusState private var isKeyFocused: Bool
 
     var body: some View {
-        ZStack {
-            paperBackground
+        VStack(spacing: 0) {
+            headerBar
+                .padding(.horizontal, 24)
+                .padding(.top, 2)
+                .padding(.bottom, 10)
 
-            VStack(spacing: 0) {
-                headerBar
-                    .padding(.horizontal, 24)
-                    .padding(.top, 16)
-                    .padding(.bottom, 10)
+            Rectangle()
+                .fill(LinerNotesPalette.rule)
+                .frame(height: 1)
+                .padding(.horizontal, 24)
 
-                Rectangle()
-                    .fill(LinerNotesPalette.rule)
-                    .frame(height: 1)
-                    .padding(.horizontal, 24)
+            stageContainer
+                .padding(.horizontal, 24)
+                .padding(.top, 14)
 
-                stageContainer
-                    .padding(.horizontal, 24)
-                    .padding(.top, 14)
+            copySection
+                .padding(.horizontal, 26)
+                .padding(.top, 14)
 
-                copySection
-                    .padding(.horizontal, 26)
-                    .padding(.top, 14)
+            Spacer(minLength: 8)
 
-                Spacer(minLength: 8)
+            Rectangle()
+                .fill(LinerNotesPalette.rule)
+                .frame(height: 1)
+                .padding(.horizontal, 24)
 
-                Rectangle()
-                    .fill(LinerNotesPalette.rule)
-                    .frame(height: 1)
-                    .padding(.horizontal, 24)
-
-                footerBar
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 13)
-            }
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(LinerNotesPalette.rule, lineWidth: 1)
-                    .padding(6)
-                    .allowsHitTesting(false)
-            )
+            footerBar
+                .padding(.horizontal, 24)
+                .padding(.vertical, 13)
         }
-        .frame(width: 540, height: 430)
-        .ignoresSafeArea()
+        .frame(width: 540, height: 420)
+        .background(paperBackground.ignoresSafeArea())
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(LinerNotesPalette.rule, lineWidth: 1)
+                .padding(8)
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+        )
         .background(OnboardingWindowConfigurator())
         .focusable()
         .focusEffectDisabled()
