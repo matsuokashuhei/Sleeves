@@ -6055,6 +6055,16 @@
           }
         }
       }
+    },
+    "You can also share anytime from the top-right button." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "右上のシェアボタンからいつでもシェアできます。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

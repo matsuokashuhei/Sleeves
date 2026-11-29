@@ -406,6 +406,17 @@ struct OnboardingView: View {
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(LinerNotesPalette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: 5) {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(LinerNotesPalette.accentRust)
+                    Text("You can also share anytime from the top-right button.")
+                        .font(.system(size: 12, weight: .regular))
+                        .foregroundStyle(LinerNotesPalette.inkSecondary.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 26)
