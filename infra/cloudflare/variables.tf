@@ -14,3 +14,15 @@ variable "subdomain" {
   type        = string
   default     = "sleeves"
 }
+
+variable "email_local_part" {
+  description = "Local part of the Sleeves inbound email address (e.g. sleeves -> sleeves@cacheandbuffer.com)"
+  type        = string
+  default     = "sleeves"
+}
+
+variable "email_destination_address" {
+  description = "Destination email address where inbound mail to sleeves@cacheandbuffer.com is forwarded"
+  type        = string
+  sensitive   = true
+}
