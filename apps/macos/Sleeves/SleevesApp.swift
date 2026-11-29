@@ -25,19 +25,23 @@ struct SleevesApp: App {
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
+    #if canImport(Sparkle)
     /// Sparkleのアップデーター。--catalog-test(CLI)モードでは生成しない:
     /// その経路はウィンドウを出さず即exitするため、Sparkleのスケジューラを
     /// 起動してはいけない。起動時の自動チェックはUpdateController側の
     /// startingUpdater:true + Info.plistのSUEnableAutomaticChecksに任せる
     /// (アプリ側にトリガーコードは要らない)。
     private let updaterController: UpdateController?
+    #endif
 
     init() {
         // デバッグ: `--catalog-test <url>` で起動するとUIを出さずに
         // MediaCatalogClient.fetch を実行して結果をログに出す。
         // MusicKit(App Service)の有効性をCLIから検証するための経路。
         if let url = Self.catalogTestArgument() {
+            #if canImport(Sparkle)
             updaterController = nil
+            #endif
             let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "CatalogTest")
             logger.notice("catalog-test start url=\(url, privacy: .public)")
             let shouldPlay = ProcessInfo.processInfo.arguments.contains("--play")
@@ -61,7 +65,9 @@ struct SleevesApp: App {
                 }
             }
         } else if let outputPath = Self.sharePreviewArgument() {
+            #if canImport(Sparkle)
             updaterController = nil
+            #endif
             let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "SharePreview")
             logger.notice("share-preview start output=\(outputPath, privacy: .public)")
             Task { @MainActor in
@@ -69,7 +75,13 @@ struct SleevesApp: App {
                 exit(exitCode)
             }
         } else {
+            #if canImport(Sparkle)
             updaterController = UpdateController()
+            #else
+            let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "Update")
+            let channel = "AppStore"
+            logger.notice("Sparkle updater disabled: distribution=\(channel, privacy: .public)")
+            #endif
         }
     }
 
@@ -173,6 +185,7 @@ struct SleevesApp: App {
             CommandGroup(replacing: .newItem) {
                 NewShelfMenuButton()
             }
+            #if canImport(Sparkle)
             // 「Check for Updates…」をアプリメニュー(Aboutの下)に追加。
             // 確認UI(最新です/新バージョンあり/進捗)はすべてSparkle標準に任せる
             CommandGroup(after: .appInfo) {
@@ -188,6 +201,7 @@ struct SleevesApp: App {
                     }
                 }
             }
+            #endif
             CommandGroup(replacing: .help) {
                 Button("Welcome to Sleeves…") {
                     OnboardingCoordinator.shared.openManualInitial()

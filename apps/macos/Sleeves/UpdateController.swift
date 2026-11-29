@@ -9,6 +9,7 @@
 //  SUEnableAutomaticChecks が担う(アプリ側にスケジュールコードは無い)。
 //
 
+#if canImport(Sparkle)
 import Sparkle
 import os
 
@@ -50,3 +51,4 @@ private final class UpdaterLoggingDelegate: NSObject, SPUUpdaterDelegate {
         logger.error("updater aborted: \(error.localizedDescription, privacy: .public)")
     }
 }
+#endif

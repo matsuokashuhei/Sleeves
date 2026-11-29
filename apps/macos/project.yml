@@ -24,10 +24,13 @@ targets:
     platform: macOS
     sources:
       # Info.plistは部分plist(生成キーにマージされる)なので
-      # リソースとしてコピーされないよう除外する
+      # リソースとしてコピーされないよう除外する。
+      # MAS版専用ファイルも誤コピー防止のため除外する。
       - path: Sleeves
         excludes:
           - Info.plist
+          - Info-AppStore.plist
+          - Sleeves-AppStore.entitlements
       - Shared
     dependencies:
       - package: Sparkle
@@ -38,7 +41,34 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Sleeves/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Sleeves
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
         INFOPLIST_KEY_NSAppleMusicUsageDescription: Used to fetch albums and playlists from the Apple Music catalog and play them.
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: Used to control playback and check currently playing albums in Apple Music, Spotify, and Shortcuts.
+  SleevesAppStore:
+    type: application
+    platform: macOS
+    sources:
+      # Mac App Store 版は Sparkle を含めないため UpdateController.swift を除外する
+      - path: Sleeves
+        excludes:
+          - Info.plist
+          - Info-AppStore.plist
+          - Sleeves-AppStore.entitlements
+          - UpdateController.swift
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.cacheandbuffer.Sleeves
+        PRODUCT_NAME: Sleeves
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGN_ENTITLEMENTS: Sleeves/Sleeves-AppStore.entitlements
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Sleeves/Info-AppStore.plist
+        INFOPLIST_KEY_CFBundleDisplayName: Sleeves
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
+        INFOPLIST_KEY_NSAppleMusicUsageDescription: Used to fetch albums and playlists from the Apple Music catalog and play them.
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: Used to control playback and check currently playing albums in Apple Music, Spotify, and Shortcuts.
   SleevesTests:
     type: bundle.unit-test
     platform: macOS
@@ -69,3 +99,11 @@ schemes:
       config: Debug
       targets:
         - SleevesTests
+  SleevesAppStore:
+    build:
+      targets:
+        SleevesAppStore: all
+    run:
+      config: Debug
+    archive:
+      config: Release

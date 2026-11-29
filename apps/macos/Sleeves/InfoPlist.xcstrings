@@ -25,6 +25,53 @@
         }
       }
     },
+    "NSAppleEventsUsageDescription" : {
+      "comment" : "Privacy - AppleEvents Sending Usage Description",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dient zum Steuern der Wiedergabe und zum Abrufen aktuell wiedergegebener Alben in Apple Music, Spotify und Kurzbefehle."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Used to control playback and check currently playing albums in Apple Music, Spotify, and Shortcuts."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usa para controlar la reproducción y comprobar los álbumes en reproducción en Apple Music, Spotify y Atajos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisé pour contrôler la lecture et vérifier les albums en cours de lecture dans Apple Music, Spotify et Raccourcis."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music、Spotify、ショートカットで再生を操作し、再生中のアルバムを確認するために使用します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music, Spotify 및 단축어에서 재생을 제어하고 현재 재생 중인 앨범을 확인하는 데 사용합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "用于在 Apple Music、Spotify 和快捷指令中控制播放并查看当前播放的专辑。"
+          }
+        }
+      }
+    },
     "NSAppleMusicUsageDescription" : {
       "comment" : "Privacy - Media Library Usage Description",
       "localizations" : {
