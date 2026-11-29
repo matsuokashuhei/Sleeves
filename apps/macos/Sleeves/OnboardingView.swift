@@ -512,50 +512,25 @@ private struct DropAndPlayStage: View {
                         }
                         Self.logger.notice("interactive play demo toggled: isPlaying=\(self.isPlaying, privacy: .public)")
                     } label: {
-                        ZStack(alignment: .trailing) {
-                            // Vinyl record peeking out when playing
+                        ZStack {
+                            MiniSleeveArt(
+                                palette: [Color(red: 0.76, green: 0.34, blue: 0.22), Color(red: 0.45, green: 0.17, blue: 0.12)],
+                                accent: Color(red: 0.96, green: 0.88, blue: 0.72),
+                                title: "SIDE A",
+                                motif: .sunburst
+                            )
+                            .frame(width: 88, height: 88)
+
+                            // Play / Pause medallion
                             Circle()
-                                .fill(
-                                    RadialGradient(
-                                        colors: [
-                                            Color(red: 0.13, green: 0.12, blue: 0.12),
-                                            Color(red: 0.06, green: 0.06, blue: 0.06),
-                                            Color(red: 0.16, green: 0.15, blue: 0.15),
-                                        ],
-                                        center: .center,
-                                        startRadius: 8,
-                                        endRadius: 40
-                                    )
-                                )
+                                .fill(LinerNotesPalette.inkPrimary.opacity(0.76))
+                                .frame(width: 28, height: 28)
                                 .overlay(
-                                    Circle()
-                                        .fill(LinerNotesPalette.accentRust)
-                                        .frame(width: 22, height: 22)
-                                        .overlay(Circle().fill(LinerNotesPalette.paperBase).frame(width: 4.5, height: 4.5))
+                                    Image(systemName: isPlaying ? "pause.fill" : "play.fill")
+                                        .font(.system(size: 10.5, weight: .bold))
+                                        .foregroundStyle(LinerNotesPalette.paperBase)
+                                        .offset(x: isPlaying ? 0 : 1)
                                 )
-                                .frame(width: 78, height: 78)
-                                .offset(x: isPlaying ? 23 : 7)
-
-                            ZStack {
-                                MiniSleeveArt(
-                                    palette: [Color(red: 0.76, green: 0.34, blue: 0.22), Color(red: 0.45, green: 0.17, blue: 0.12)],
-                                    accent: Color(red: 0.96, green: 0.88, blue: 0.72),
-                                    title: "SIDE A",
-                                    motif: .sunburst
-                                )
-                                .frame(width: 88, height: 88)
-
-                                // Play / Pause medallion
-                                Circle()
-                                    .fill(LinerNotesPalette.inkPrimary.opacity(0.76))
-                                    .frame(width: 28, height: 28)
-                                    .overlay(
-                                        Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                                            .font(.system(size: 10.5, weight: .bold))
-                                            .foregroundStyle(LinerNotesPalette.paperBase)
-                                            .offset(x: isPlaying ? 0 : 1)
-                                    )
-                            }
                         }
                         .offset(y: hasDropped ? 0 : -22)
                         .scaleEffect(hasDropped ? 1.0 : 1.05)
