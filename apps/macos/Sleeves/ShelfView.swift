@@ -117,6 +117,9 @@ struct ShelfView: View {
     /// picker.delegateはweakなので、didChoose(選択/キャンセル)でシートが
     /// 閉じるまで@Stateの配列で生かしておく(contextMenuTargetsと同じパターン)
     @State private var sharePickerDelegates: [SharePickerDelegate] = []
+    /// 共有後の非モーダル案内トースト（X/Instagram 共有時に約3.5秒表示）
+    @State private var shareToast: ShareToast?
+    @State private var shareToastDismissTask: Task<Void, Never>?
     /// ゴーストのポインタ追従用タイマー。leftMouseDraggedはドラッグ
     /// セッションに吸収されてモニタへ届かないため(2026-10-24実測)、
     /// 60fpsでmouseLocationをポーリングして追従させる
@@ -347,6 +350,7 @@ struct ShelfView: View {
                 // でも呼ぶ。noteWindowClosedは登録した側だけが呼ぶ
                 PlaybackMonitor.shared.stopPolling()
                 removeMonitors()
+                shareToastDismissTask?.cancel()
                 if !isDuplicateWindow {
                     ShelfManager.shared.noteWindowClosed(shelfID)
                     OnboardingCoordinator.shared.unregisterShareAction(for: shelfID)
@@ -697,6 +701,13 @@ struct ShelfView: View {
         // 右クリックではなくここに集約する
         .overlay(alignment: .topTrailing) {
             shelfToolbar
+        }
+        // X / Instagram 共有時の非モーダル案内トースト（下部中央・自動消滅）
+        .overlay(alignment: .bottom) {
+            if let shareToast {
+                ShareToastView(toast: shareToast)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
         }
         // 外部URLドラッグ専用の透明オーバーレイ(NSDraggingDestination)。
         // .dropDestinationでは止められない着地アニメーション
@@ -1122,7 +1133,18 @@ struct ShelfView: View {
             // 選択=service非nil、キャンセル=nilで必ず呼ばれる)まで
             // @Stateの配列で保持する。chromeのhold解除と後片付けは
             // delegate側のこのコールバックに集約する
-            let delegate = SharePickerDelegate { finished, service in
+            let customServices = SocialShareServices.makeCustomServices(
+                shelfID: self.shelfID,
+                snapshotImage: image,
+                message: ShelfShareView.shareMessage,
+                appURL: ShelfShareView.appURL
+            ) { toast in
+                self.showShareToast(toast)
+            }
+            let delegate = SharePickerDelegate(
+                shelfID: self.shelfID,
+                customServices: customServices
+            ) { finished, service in
                 self.sharePickerDelegates.removeAll { $0 === finished }
                 self.chrome.setHold("share", active: false)
                 Self.logger.notice("share picker dismissed: shelf=\(self.shelfID, privacy: .public) service=\(service?.title ?? "cancelled", privacy: .public)")
@@ -1142,6 +1164,24 @@ struct ShelfView: View {
                 preferredEdge: contentView.isFlipped ? .maxY : .minY
             )
             Self.logger.notice("share picker shown: shelf=\(self.shelfID, privacy: .public) message=\(ShelfShareView.shareMessage, privacy: .public) url=\(ShelfShareView.appURL.absoluteString, privacy: .public) anchor=\(NSStringFromRect(anchor), privacy: .public) flipped=\(contentView.isFlipped, privacy: .public)")
+        }
+    }
+
+    /// 共有後の非モーダル案内トーストを約3.5秒間表示して自動消滅させる。
+    private func showShareToast(_ toast: ShareToast) {
+        shareToastDismissTask?.cancel()
+        Self.logger.notice("share toast shown: shelf=\(self.shelfID, privacy: .public) message=\(toast.message, privacy: .public)")
+        withAnimation(.easeInOut(duration: 0.2)) {
+            shareToast = toast
+        }
+        let toastID = toast.id
+        shareToastDismissTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(3.5))
+            guard !Task.isCancelled, self.shareToast?.id == toastID else { return }
+            withAnimation(.easeInOut(duration: 0.25)) {
+                self.shareToast = nil
+            }
+            Self.logger.notice("share toast dismissed: shelf=\(self.shelfID, privacy: .public)")
         }
     }
 
@@ -2754,27 +2794,6 @@ private final class ClosureActionTarget: NSObject {
 
     @objc func invoke() {
         action()
-    }
-}
-
-/// NSSharingServicePickerのdelegate。picker.delegateはweak参照なので、
-/// 使う側が生存を保証する(ShelfViewはsharePickerDelegates(@Stateの配列)
-/// で保持)。didChooseは選択時(service非nil)とキャンセル時(nil)の
-/// 両方で呼ばれる=シートが閉じた通知として使える。
-/// コールバックには自分自身も渡す(保持配列からの除去に使う)
-private final class SharePickerDelegate: NSObject, NSSharingServicePickerDelegate {
-    private let onFinish: @MainActor (SharePickerDelegate, NSSharingService?) -> Void
-
-    init(onFinish: @escaping @MainActor (SharePickerDelegate, NSSharingService?) -> Void) {
-        self.onFinish = onFinish
-    }
-
-    func sharingServicePicker(_ sharingServicePicker: NSSharingServicePicker, didChoose service: NSSharingService?) {
-        // AppKitのdelegateコールバックはメインスレッドで呼ばれる。
-        // onFinish内でchrome(@MainActor)に触るのでassumeIsolatedで入る
-        MainActor.assumeIsolated {
-            onFinish(self, service)
-        }
     }
 }
 

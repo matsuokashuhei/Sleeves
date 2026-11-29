@@ -991,6 +991,46 @@
         }
       }
     },
+    "Caption copied & image revealed in Finder for Instagram." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bildunterschrift kopiert und Bild für Instagram im Finder angezeigt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto copiado e imagen mostrada en el Finder para Instagram."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Légende copiée et image affichée dans le Finder pour Instagram."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャプションをコピーし、Instagram 用の画像を Finder で表示しました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "캡션을 복사하고 Instagram용 이미지를 Finder에 표시했습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制文案，并在访达中显示适用于 Instagram 的图片。"
+          }
+        }
+      }
+    },
     "Center" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4505,6 +4545,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "层架"
+          }
+        }
+      }
+    },
+    "Shelf image copied. Paste with ⌘V in %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regalbild kopiert. In %@ mit ⌘V einfügen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imagen de la estantería copiada. Pégala con ⌘V en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image de l’étagère copiée. Collez-la avec ⌘V dans %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェルフ画像をコピーしました。%@ で ⌘V を押して貼り付けてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선반 이미지를 복사했습니다. %@에서 ⌘V로 붙여넣으세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已复制唱片架图片。在 %@ 中按 ⌘V 粘贴。"
           }
         }
       }

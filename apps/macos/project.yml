@@ -52,6 +52,7 @@ targets:
       - Shared/ShelfPluginModel.swift
       - Shared/ShelfSettings.swift
       - Shared/ShareWatermarkLayout.swift
+      - Shared/ShareDestination.swift
       - Shared/OnboardingModel.swift
     settings:
       base:
