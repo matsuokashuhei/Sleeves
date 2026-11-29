@@ -385,11 +385,11 @@ struct OnboardingView: View {
         dismiss()
     }
 
-    // MARK: - Full-Shelf Share Prompt ("Your Shelf Is Full")
+    // MARK: - Collection Share Prompt ("Love Your Shelf")
 
     private func shareFullShelfContent(shelfID: String?) -> some View {
         VStack(spacing: 0) {
-            headerBar(tag: "FULL SHELF")
+            headerBar(tag: "COLLECTION")
 
             horizontalRule
 
@@ -398,11 +398,11 @@ struct OnboardingView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                Text("Your Shelf Is Full")
+                Text("Love Your Shelf")
                     .font(.system(size: 22, weight: .bold, design: .serif))
                     .foregroundStyle(LinerNotesPalette.inkPrimary)
 
-                Text("Share a snapshot of your record wall on social media.")
+                Text("Share a snapshot of your collection on social media.")
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(LinerNotesPalette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -696,7 +696,7 @@ private struct FullShelfShareStage: View {
                 HStack(spacing: 4.5) {
                     Spacer()
                     watermarkAppIcon
-                    Text("Sleeves")
+                    Text(verbatim: "Sleeves")
                         .font(.system(size: 9.5, weight: .semibold))
                         .foregroundStyle(LinerNotesPalette.inkSecondary)
                 }

@@ -5996,12 +5996,22 @@
         }
       }
     },
-    "Share a snapshot of your record wall on social media." : {
+    "Love Your Shelf" : {
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "完成したレコードシェルフをSNSでシェアしませんか？"
+            "value" : "いいコレクションですね"
+          }
+        }
+      }
+    },
+    "Share a snapshot of your collection on social media." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたのレコード棚をソーシャルメディアでシェアしませんか。"
           }
         }
       }
@@ -6042,16 +6052,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sleevesへようこそ…"
-          }
-        }
-      }
-    },
-    "Your Shelf Is Full" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シェルフがいっぱいになりました"
           }
         }
       }
