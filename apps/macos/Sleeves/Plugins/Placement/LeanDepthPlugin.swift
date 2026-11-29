@@ -43,9 +43,8 @@ struct LeanDepthPlugin: ShelfPlugin {
     /// 立てかけ具合の最大値(%)。棚の奥行きの半分まで。
     /// 15°より強い傾きは実用上不自然なので半分に制限する
     static let maxLean: Double = 50
-    /// デフォルトの立てかけ具合(%)。cubby-shelf-uiで実機検証済みの
-    /// 5°相当 = sin(5°)/sin(15°)≈34%を丸めた値
-    static let defaultLean: Double = 35
+    /// デフォルトの立てかけ具合(%)
+    static let defaultLean: Double = 2.5
     /// rotation3DEffectに渡す投影パース。cubby-shelf-uiの実機検証
     /// 済み値に固定する(ユーザーには見せない。小さいほど強い)
     private static let perspective: Double = 0.7
@@ -53,6 +52,7 @@ struct LeanDepthPlugin: ShelfPlugin {
     let id = "lean-depth"
     let displayName = "Lean Depth"
     let category: ShelfPluginCategory = .placement
+    let defaultEnabled = true
 
     init() {
         Self.logger.info("plugin registered: lean-depth ('Lean Depth')")

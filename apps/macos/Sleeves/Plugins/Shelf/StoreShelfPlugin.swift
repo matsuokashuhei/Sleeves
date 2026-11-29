@@ -23,7 +23,7 @@
 //     天面に1ptの明るい稜線、
 //     下端から下へ壁への落ち影(黒0.22→0)を付ける
 //   - 前柵: 棚板の手前に立つ透明アクリルのストリップ。
-//     高さ=セル高さ×fence比率(既定0.22≒1/5)。上端=セル下端-高さ、
+//     高さ=セル高さ×fence比率(既定0.21≒1/5)。上端=セル下端-高さ、
 //     下端=セル下端+板厚*0.6(板の手前面に少し重なる)。
 //     実物のアクリル(PMMA)は透過率~92%で面自体はほぼ見えず、
 //     照明の映り込みとエッジの発光(内部を導光した光が切断面から
@@ -75,12 +75,12 @@ struct StoreShelfPlugin: ShelfPlugin {
     /// 棚板の素材はLedgeShelfPluginのレッジと共通のWoodMaterial。
     /// rawValueは永続化値なので選択肢のrawValueは変えない
     private static let defaultBoard = WoodMaterial.black
-    static let defaultBoardThickness: Double = 7
-    static let defaultFenceHeight: Double = 0.22
+    static let defaultBoardThickness: Double = 14
+    static let defaultFenceHeight: Double = 0.21
     /// 前柵エッジの既定の強さ(上端エッジのopacity)
-    static let defaultFenceEdge: Double = 0.40
+    static let defaultFenceEdge: Double = 0.6
     /// 前柵のばらつきの既定値(0-1)
-    static let defaultFenceVariation: Double = 0.5
+    static let defaultFenceVariation: Double = 1.0
 
     /// 板の落ち影の長さ(pt)と濃さ。行間/下端余白に収まる分だけ描く
     private static let shadowLength: CGFloat = 5

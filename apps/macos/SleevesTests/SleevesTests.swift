@@ -1174,10 +1174,26 @@ struct ShelfSettingsTests {
 
     @Test func defaultIsWithinFreeLimits() {
         let def = ShelfSettings.default
-        #expect(def.columns == 4)
+        #expect(def.columns == 3)
         #expect(def.rows == 2)
+        #expect(def.artworkSize == .l)
+        #expect(def.shelfStyle == .ledge)
+        #expect(def.columnSpacing == 55)
+        #expect(def.rowSpacing == 24)
+        #expect(def.confirmDelete == false)
+        #expect(def.plugins.isEmpty)
         #expect((1...ShelfLimits.free.maxColumns).contains(def.columns))
         #expect((1...ShelfLimits.free.maxRows).contains(def.rows))
+    }
+
+    @Test func decodePreservesLegacyFallbacksWhenKeysMissing() throws {
+        let json = #"{"columns":3,"rows":2,"artworkSize":"l"}"#
+        let decoded = try JSONDecoder().decode(ShelfSettings.self, from: Data(json.utf8))
+        #expect(decoded.shelfStyle == .store)
+        #expect(decoded.confirmDelete == true)
+        #expect(decoded.columnSpacing == ShelfSettings.defaultColumnSpacing)
+        #expect(decoded.rowSpacing == ShelfSettings.defaultRowSpacing)
+        #expect(decoded.plugins.isEmpty)
     }
 
     @Test func initClampsOutOfRangeValuesToCurrentLimits() {

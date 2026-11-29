@@ -42,9 +42,9 @@ struct YellowingPlugin: ShelfPlugin {
     }
 
     /// デフォルトの黄変の強さ
-    static let defaultIntensity: Double = 0.35
+    static let defaultIntensity: Double = 0.07
     /// デフォルトのシミの量
-    static let defaultStains: Double = 0.3
+    static let defaultStains: Double = 0.82
 
     /// 実効強度がこれ以下なら修飾・オーバーレイを一切返さない閾値。
     /// 肉眼でほぼ見えない変化の描画コストを省く下限
@@ -65,6 +65,7 @@ struct YellowingPlugin: ShelfPlugin {
     let id = "yellowing"
     let displayName = "Yellowing"
     let category: ShelfPluginCategory = .record
+    let defaultEnabled = true
 
     init() {
         Self.logger.info("plugin registered: yellowing ('Yellowing')")

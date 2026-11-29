@@ -97,7 +97,7 @@
 //  縦仕切り×横棚板の十字部は横部材が覆う: 全高の縦部材系→
 //  全幅の横部材系の順で描く。
 //
-//  奥行き(Depth設定、既定0=表現なし=従来どおり):
+//  奥行き(Depth設定、既定2pt。0=表現なし):
 //  depth>0では「少し上から見た箱」の表現を足す。
 //   - 上辺のpadding要求へdepthを追加(shelfPaddingInsetsの辺別
 //     要求)し、最上部[0, depth)にキャビネットの上面を描く
@@ -192,11 +192,11 @@ struct RackShelfPlugin: ShelfPlugin {
     /// デフォルト値
     /// 素材はStoreShelfPluginの棚板・LedgeShelfPluginのレッジと
     /// 共通のWoodMaterial。rawValueは永続化値なので変えない
-    private static let defaultWood = WoodMaterial.walnut
-    static let defaultFrameThickness: Double = 16
-    static let defaultDividerThickness: Double = 8
-    static let defaultShelfThickness: Double = 8
-    static let defaultDepth: Double = 0
+    private static let defaultWood = WoodMaterial.mahogany
+    static let defaultFrameThickness: Double = 11
+    static let defaultDividerThickness: Double = 4
+    static let defaultShelfThickness: Double = 11
+    static let defaultDepth: Double = 2
     /// 内壁幅(pt)。かつてRevealスライダーだったが設定は廃止し、
     /// 内壁リングと開口AOの描画に使う定数として残す
     private static let innerWallWidth: CGFloat = 5

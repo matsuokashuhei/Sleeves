@@ -11,7 +11,7 @@
 //
 //  座標はすべて「padding適用済みグリッドの左上原点」
 //  (=ShelfStructureContextの定義するフレーム)で計算する。
-//   - レッジ: 幅=セル幅×width比(既定1/3、設定で1/3〜11/10)の
+//   - レッジ: 幅=セル幅×width比(既定8/15、設定で1/3〜11/10)の
 //     短い木片。スロットの水平中心の直下に付き、上端をセル下端
 //     よりlip分だけ上に延ばしてジャケット下端へ前唇が重なる
 //     (=レコードがレッジに載っている見え方)。前面の厚さは
@@ -57,13 +57,13 @@ struct LedgeShelfPlugin: ShelfPlugin {
     }
 
     /// デフォルト値
-    private static let defaultWood = WoodMaterial.oak
-    /// レッジ幅の既定値(セル幅の1/3)
-    static let defaultWidth: Double = 1.0 / 3.0
-    static let defaultThickness: Double = 8
-    static let defaultLip: Double = 3
+    private static let defaultWood = WoodMaterial.walnut
+    /// レッジ幅の既定値(セル幅の8/15 = 1/3 + 0.20)
+    static let defaultWidth: Double = 8.0 / 15.0
+    static let defaultThickness: Double = 11
+    static let defaultLip: Double = 4
     /// 置き方のばらつきの既定値(0-1)
-    static let defaultVariation: Double = 0.5
+    static let defaultVariation: Double = 0.13
 
     /// レッジの落ち影の長さ(pt)と濃さ。行間/下端余白に収まる分だけ描く
     private static let shadowLength: CGFloat = 5
