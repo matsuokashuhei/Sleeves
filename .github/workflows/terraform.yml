@@ -31,6 +31,7 @@ jobs:
       AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
       TF_VAR_zone_id: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+      TF_VAR_email_destination_address: ${{ secrets.EMAIL_DESTINATION_ADDRESS }}
       R2_STATE_BUCKET: ${{ secrets.R2_STATE_BUCKET }}
       TF_IMAGE: hashicorp/terraform:1.17.2
     steps:
@@ -39,7 +40,7 @@ jobs:
       - name: Check backend and provider credentials
         id: creds
         run: |
-          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ] && [ -n "$TF_VAR_zone_id" ] && [ -n "$R2_STATE_BUCKET" ]; then
+          if [ -n "$CLOUDFLARE_API_TOKEN" ] && [ -n "$CLOUDFLARE_ACCOUNT_ID" ] && [ -n "$AWS_ACCESS_KEY_ID" ] && [ -n "$AWS_SECRET_ACCESS_KEY" ] && [ -n "$TF_VAR_zone_id" ] && [ -n "$TF_VAR_email_destination_address" ] && [ -n "$R2_STATE_BUCKET" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"
@@ -83,6 +84,7 @@ jobs:
             -e AWS_ACCESS_KEY_ID \
             -e AWS_SECRET_ACCESS_KEY \
             -e TF_VAR_zone_id \
+            -e TF_VAR_email_destination_address \
             "$TF_IMAGE" init -reconfigure -backend-config=backend.hcl
           docker run --rm \
             -v "${{ github.workspace }}/infra/cloudflare:/workspace" \
@@ -91,6 +93,7 @@ jobs:
             -e AWS_ACCESS_KEY_ID \
             -e AWS_SECRET_ACCESS_KEY \
             -e TF_VAR_zone_id \
+            -e TF_VAR_email_destination_address \
             "$TF_IMAGE" plan -out=tfplan -no-color
 
       - name: Fail if apply requested without credentials or outside main
@@ -109,4 +112,5 @@ jobs:
             -e AWS_ACCESS_KEY_ID \
             -e AWS_SECRET_ACCESS_KEY \
             -e TF_VAR_zone_id \
+            -e TF_VAR_email_destination_address \
             "$TF_IMAGE" apply -no-color tfplan
