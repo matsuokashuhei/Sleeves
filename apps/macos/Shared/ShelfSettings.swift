@@ -13,8 +13,8 @@ struct ShelfSettings: Codable, Equatable {
     /// columnSpacing=レコード同士の横の隙間、rowSpacing=シェルフ段の縦の隙間。
     /// 外周の余白は独立した設定ではなく間隔から導出する
     /// (下の edgePadding/topPadding/bottomPadding 計算プロパティ参照)
-    static let defaultColumnSpacing: Double = 12
-    static let defaultRowSpacing: Double = 14
+    static let defaultColumnSpacing: Double = 55
+    static let defaultRowSpacing: Double = 24
     static let columnSpacingRange: ClosedRange<Double> = 0...64
     static let rowSpacingRange: ClosedRange<Double> = 0...96
 
@@ -139,12 +139,12 @@ struct ShelfSettings: Codable, Equatable {
             .joined(separator: ",")
     }
 
-    /// 設定ファイルが無い/読めない場合の既定値(4×2=8枚・Lサイズ)。
+    /// 設定ファイルが無い/読めない場合の既定値(3×2=6枚・Lサイズ)。
     /// 新規シェルフ作成と初回起動の両方で使われる
     /// (ShelfStore.init → loadFromDisk が読めないとき .default を返す)。
-    /// それ以外のフィールドは init の既定値(shelfStyle=.store・
-    /// plugins空・spacing 12/14・confirmDelete=true)に従う
-    static let `default` = ShelfSettings(columns: 4, rows: 2, artworkSize: .l)
+    /// それ以外のフィールドは init の既定値(shelfStyle=.ledge・
+    /// plugins空・spacing 55/24・confirmDelete=false)に従う
+    static let `default` = ShelfSettings(columns: 3, rows: 2, artworkSize: .l)
 
     private enum CodingKeys: String, CodingKey {
         case columns, rows, artworkSize, shelfStyle, plugins, confirmDelete
@@ -165,11 +165,11 @@ struct ShelfSettings: Codable, Equatable {
     ]
 
     init(columns: Int, rows: Int, artworkSize: ArtworkSize,
-         shelfStyle: ShelfStyle = .store,
+         shelfStyle: ShelfStyle = .ledge,
          plugins: [String: PluginState] = [:],
          columnSpacing: Double = Self.defaultColumnSpacing,
          rowSpacing: Double = Self.defaultRowSpacing,
-         confirmDelete: Bool = true,
+         confirmDelete: Bool = false,
          limits: ShelfLimits = .current) {
         self.columns = limits.clampColumns(columns)
         self.rows = limits.clampRows(rows)

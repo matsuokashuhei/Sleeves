@@ -51,13 +51,14 @@ struct RingWearPlugin: ShelfPlugin {
     }
 
     /// デフォルトの濃さ
-    static let defaultVisibility: Double = 0.5
+    static let defaultVisibility: Double = 0.59
     /// デフォルトの出現率
-    static let defaultFrequency: Double = 0.7
+    static let defaultFrequency: Double = 0.8
 
     let id = "ring-wear"
     let displayName = "Ring Wear"
     let category: ShelfPluginCategory = .record
+    let defaultEnabled = true
 
     init() {
         Self.logger.info("plugin registered: ring-wear ('Ring Wear')")

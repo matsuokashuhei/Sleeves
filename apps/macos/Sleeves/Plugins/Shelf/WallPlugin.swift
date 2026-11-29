@@ -325,7 +325,10 @@ struct WallPlugin: ShelfPlugin {
 
 
     /// デフォルト値
-    private static let defaultWall = Wall.cream
+    private static let defaultWall = Wall.concrete
+    static let defaultSepia: Double = 0.26
+    static let defaultStains: Double = 0.39
+    static let defaultFadeMarks: Double = 0.28
 
     /// settingsから選択中の壁を解決する共有窓口。
     /// 壁材ごとの個性(AgingProfile)を必要とする他プラグイン
@@ -364,21 +367,21 @@ struct WallPlugin: ShelfPlugin {
                 label: "Sepia Tint",
                 range: 0...1,
                 step: 0.01,
-                defaultValue: 0
+                defaultValue: Self.defaultSepia
             )),
             .slider(.init(
                 id: Param.stains,
                 label: "Stains",
                 range: 0...1,
                 step: 0.01,
-                defaultValue: 0
+                defaultValue: Self.defaultStains
             )),
             .slider(.init(
                 id: Param.fadeMarks,
                 label: "Fade Marks",
                 range: 0...1,
                 step: 0.01,
-                defaultValue: 0
+                defaultValue: Self.defaultFadeMarks
             )),
         ]
     }
@@ -596,9 +599,9 @@ struct WallPlugin: ShelfPlugin {
 
     private func resolvedAging(context: ShelfStructureContext) -> Aging {
         var a = Aging()
-        a.sepia = min(1, max(0, context.number(Param.sepia, default: 0)))
-        a.stains = min(1, max(0, context.number(Param.stains, default: 0)))
-        a.fadeMarks = min(1, max(0, context.number(Param.fadeMarks, default: 0)))
+        a.sepia = min(1, max(0, context.number(Param.sepia, default: Self.defaultSepia)))
+        a.stains = min(1, max(0, context.number(Param.stains, default: Self.defaultStains)))
+        a.fadeMarks = min(1, max(0, context.number(Param.fadeMarks, default: Self.defaultFadeMarks)))
         return a
     }
 

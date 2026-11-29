@@ -26,13 +26,14 @@ struct SunFadePlugin: ShelfPlugin {
     }
 
     /// デフォルトの褪色の強さ
-    static let defaultAmount: Double = 0.4
+    static let defaultAmount: Double = 0.08
     /// デフォルトのばらつき
-    static let defaultVariation: Double = 0.6
+    static let defaultVariation: Double = 0.7
 
     let id = "sun-fade"
     let displayName = "Sun Fade"
     let category: ShelfPluginCategory = .record
+    let defaultEnabled = true
 
     init() {
         Self.logger.info("plugin registered: sun-fade ('Sun Fade')")

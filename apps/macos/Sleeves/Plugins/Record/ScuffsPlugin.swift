@@ -25,9 +25,9 @@ struct ScuffsPlugin: ShelfPlugin {
     }
 
     /// デフォルトの線傷の量
-    static let defaultHairline: Double = 0.4
+    static let defaultHairline: Double = 0.77
     /// デフォルトの斑点の量
-    static let defaultSpeckles: Double = 0.4
+    static let defaultSpeckles: Double = 0.17
     /// 量パラメータの範囲。1.0=従来の最大密度で、
     /// 上限3.0まで効きを強められる(値=密度倍率として線形に効く)
     private static let amountRange: ClosedRange<Double> = 0...3
@@ -35,6 +35,7 @@ struct ScuffsPlugin: ShelfPlugin {
     let id = "scuffs"
     let displayName = "Scuffs"
     let category: ShelfPluginCategory = .record
+    let defaultEnabled = true
 
     init() {
         Self.logger.info("plugin registered: scuffs ('Scuffs')")

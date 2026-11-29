@@ -124,12 +124,10 @@ struct SleeveGlossPlugin: ShelfPlugin {
         }
     }
 
-    /// デフォルト値。cubby-shelf-ui実績(0.11白の帯)より少し強め。
-    /// 位置top-left・色neutralWhiteは従来(45°・白い光沢)と
-    /// 同じ見た目になるよう選んである
-    static let defaultIntensity: Double = 0.15
-    private static let defaultPosition = Position.topLeft
-    private static let defaultColor = LightColor.neutralWhite
+    /// デフォルト値(右上・電球色・強さ0.12)
+    static let defaultIntensity: Double = 0.12
+    private static let defaultPosition = Position.topRight
+    private static let defaultColor = LightColor.bulb
 
     /// ハイライト帯のピーク位置(照明側からの距離、グラデ軸上の0〜1)。
     /// cubby-shelf-uiの実績値(左上寄り0.30)
@@ -149,6 +147,7 @@ struct SleeveGlossPlugin: ShelfPlugin {
     let id = "sleeve-gloss"
     let displayName = "Sleeve Gloss"
     let category: ShelfPluginCategory = .lighting
+    let defaultEnabled = true
 
     init() {
         Self.logger.info("plugin registered: sleeve-gloss ('Sleeve Gloss')")

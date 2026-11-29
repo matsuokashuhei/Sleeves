@@ -64,13 +64,14 @@ struct EdgeWearPlugin: ShelfPlugin {
     }
 
     /// デフォルトのフチ摩耗量
-    static let defaultAmount: Double = 0.35
+    static let defaultAmount: Double = 0.03
     /// デフォルトの角摩耗量
-    static let defaultCorners: Double = 0.4
+    static let defaultCorners: Double = 0.2
 
     let id = "edge-wear"
     let displayName = "Edge Wear"
     let category: ShelfPluginCategory = .record
+    let defaultEnabled = true
 
     init() {
         Self.logger.info("plugin registered: edge-wear ('Edge Wear')")
