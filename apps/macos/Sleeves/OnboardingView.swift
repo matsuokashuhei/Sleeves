@@ -488,19 +488,7 @@ private struct DropAndPlayStage: View {
     @State private var isPlaying = true
 
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
-                sourcePill(icon: "music.note", title: "Apple Music")
-                sourcePill(icon: "waveform", title: "Spotify")
-                Spacer()
-                Text(isPlaying ? "NOW SPINNING" : "CLICK TO PLAY")
-                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
-                    .tracking(0.8)
-                    .foregroundStyle(isPlaying ? LinerNotesPalette.accentRust : LinerNotesPalette.inkSecondary)
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-
+        VStack(spacing: 0) {
             Spacer(minLength: 0)
 
             ZStack(alignment: .bottom) {
@@ -587,7 +575,9 @@ private struct DropAndPlayStage: View {
                 }
                 .padding(.bottom, 12)
             }
-            .padding(.bottom, 13)
+            .padding(.bottom, 18)
+
+            Spacer(minLength: 0)
         }
         .onAppear {
             hasDropped = false
@@ -595,24 +585,6 @@ private struct DropAndPlayStage: View {
                 hasDropped = true
             }
         }
-    }
-
-    private func sourcePill(icon: String, title: LocalizedStringKey) -> some View {
-        HStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.system(size: 9.5, weight: .semibold))
-                .foregroundStyle(LinerNotesPalette.accentRust)
-            Text(title)
-                .font(.system(size: 10.5, weight: .medium))
-                .foregroundStyle(LinerNotesPalette.inkPrimary)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3.5)
-        .background(
-            Capsule()
-                .fill(LinerNotesPalette.paperBase.opacity(0.85))
-                .overlay(Capsule().strokeBorder(LinerNotesPalette.rule, lineWidth: 1))
-        )
     }
 }
 
