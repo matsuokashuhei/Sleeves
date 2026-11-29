@@ -402,7 +402,7 @@ struct OnboardingView: View {
                     .font(.system(size: 22, weight: .bold, design: .serif))
                     .foregroundStyle(LinerNotesPalette.inkPrimary)
 
-                Text("Share a snapshot of your collection on social media.")
+                Text("Share your collection on social media.")
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(LinerNotesPalette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
