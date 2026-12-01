@@ -212,6 +212,47 @@
         }
       }
     },
+    "album" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Album"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "álbum"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "album"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앨범"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专辑"
+          }
+        }
+      }
+    },
     "Album playback uses a Shortcuts shortcut named \"Sleeves Playback\", which isn't installed yet. Install it and click \"Add Shortcut\" in the Shortcuts app window that opens." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -376,43 +417,13 @@
         }
       }
     },
-    "album" : {
+    "Apple Music" : {
       "extractionState" : "stale",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Album"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "álbum"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "album"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アルバム"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "앨범"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "专辑"
+            "value" : "Apple Music"
           }
         }
       }
@@ -992,6 +1003,7 @@
       }
     },
     "Caption copied & image revealed in Finder for Instagram." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -1113,43 +1125,24 @@
         }
       }
     },
-    "Check for Updates…" : {
+    "Click any sleeve to play or pause your music instantly." : {
       "extractionState" : "stale",
       "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nach Updates suchen…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Buscar actualizaciones…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rechercher les mises à jour…"
-          }
-        },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アップデートを確認…"
+            "value" : "ジャケットをクリックするだけで、すぐに再生・一時停止できます。"
           }
-        },
-        "ko" : {
+        }
+      }
+    },
+    "Click to try playing and pausing" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "업데이트 확인…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检查更新…"
+            "value" : "クリックして再生・一時停止を試す"
           }
         }
       }
@@ -1359,47 +1352,6 @@
         }
       }
     },
-    "Cream" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Creme"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crema"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crème"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリーム"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "크림"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "米色"
-          }
-        }
-      }
-    },
     "Couldn’t Set App Icon" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1437,6 +1389,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "无法设置 App 图标"
+          }
+        }
+      }
+    },
+    "Cream" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Creme"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crema"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crème"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "クリーム"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "크림"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "米色"
           }
         }
       }
@@ -1769,6 +1762,17 @@
         }
       }
     },
+    "Dismiss" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "閉じる"
+          }
+        }
+      }
+    },
     "Display" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -1888,6 +1892,27 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "不再询问"
+          }
+        }
+      }
+    },
+    "Drag & drop albums or playlists from Apple Music or Spotify onto the shelf." : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music や Spotify からアルバム・プレイリストを棚へドラッグ＆ドロップ。"
+          }
+        }
+      }
+    },
+    "Drop & Play" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "並べて、聴く"
           }
         }
       }
@@ -2507,6 +2532,16 @@
         }
       }
     },
+    "Get Started" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "はじめる"
+          }
+        }
+      }
+    },
     "Gray Linen" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3122,6 +3157,16 @@
         }
       }
     },
+    "Love Your Shelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "いいコレクションですね"
+          }
+        }
+      }
+    },
     "Mahogany" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3467,6 +3512,16 @@
         }
       }
     },
+    "Not Now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あとで"
+          }
+        }
+      }
+    },
     "Oak" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -3631,47 +3686,6 @@
         }
       }
     },
-    "Playback Shortcut Required" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wiedergabe-Kurzbefehl erforderlich"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se requiere un atajo de reproducción"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Raccourci de lecture requis"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再生用ショートカットが必要です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재생용 단축어 필요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要播放快捷指令"
-          }
-        }
-      }
-    },
     "Playback failed: %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3750,6 +3764,47 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未找到播放快捷指令(%@)。\n%@"
+          }
+        }
+      }
+    },
+    "Playback Shortcut Required" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiedergabe-Kurzbefehl erforderlich"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se requiere un atajo de reproducción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci de lecture requis"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生用ショートカットが必要です"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재생용 단축어 필요"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要播放快捷指令"
           }
         }
       }
@@ -4013,47 +4068,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "唱片间距"
-          }
-        }
-      }
-    },
-    "Sleeves" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hüllen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Fundas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pochettes"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スリーブ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "슬리브"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "封套"
           }
         }
       }
@@ -4508,6 +4522,26 @@
         }
       }
     },
+    "Share Shelf" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "シェルフを共有"
+          }
+        }
+      }
+    },
+    "Share your collection on social media." : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたのレコード棚をソーシャルメディアでシェアしませんか。"
+          }
+        }
+      }
+    },
     "Shelf" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4550,6 +4584,7 @@
       }
     },
     "Shelf image copied. Paste with ⌘V in %@." : {
+      "extractionState" : "stale",
       "localizations" : {
         "de" : {
           "stringUnit" : {
@@ -4769,6 +4804,50 @@
         }
       }
     },
+    "Sleeves" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hüllen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fundas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pochettes"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スリーブ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "슬리브"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "封套"
+          }
+        }
+      }
+    },
+    "SLEEVES · LINER NOTES" : {
+
+    },
     "Speckles" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4806,6 +4885,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "斑点"
+          }
+        }
+      }
+    },
+    "Spotify" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spotify"
           }
         }
       }
@@ -5545,47 +5635,6 @@
         }
       }
     },
-    "Waves" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wellen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ondas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vagues"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ウェーブ"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "파동"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "波纹"
-          }
-        }
-      }
-    },
     "Wall" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5791,6 +5840,47 @@
         }
       }
     },
+    "Waves" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wellen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ondas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vagues"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ウェーブ"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "파동"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "波纹"
+          }
+        }
+      }
+    },
     "Wear" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5828,6 +5918,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "磨损"
+          }
+        }
+      }
+    },
+    "Welcome to Sleeves" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleevesへようこそ"
+          }
+        }
+      }
+    },
+    "Welcome to Sleeves…" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sleevesへようこそ…"
           }
         }
       }
@@ -5992,146 +6104,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "泛黄"
-          }
-        }
-      }
-    },
-    "Apple Music" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Music"
-          }
-        }
-      }
-    },
-    "Click any sleeve to play or pause your music instantly." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ジャケットをクリックするだけで、すぐに再生・一時停止できます。"
-          }
-        }
-      }
-    },
-    "Click to try playing and pausing" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "クリックして再生・一時停止を試す"
-          }
-        }
-      }
-    },
-    "Dismiss" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "閉じる"
-          }
-        }
-      }
-    },
-    "Drag & drop albums or playlists from Apple Music or Spotify onto the shelf." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple Music や Spotify からアルバム・プレイリストを棚へドラッグ＆ドロップ。"
-          }
-        }
-      }
-    },
-    "Drop & Play" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "並べて、聴く"
-          }
-        }
-      }
-    },
-    "Get Started" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "はじめる"
-          }
-        }
-      }
-    },
-    "Not Now" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "あとで"
-          }
-        }
-      }
-    },
-    "Love Your Shelf" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "いいコレクションですね"
-          }
-        }
-      }
-    },
-    "Share your collection on social media." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "あなたのレコード棚をソーシャルメディアでシェアしませんか。"
-          }
-        }
-      }
-    },
-    "Share Shelf" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "シェルフを共有"
-          }
-        }
-      }
-    },
-    "Spotify" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Spotify"
-          }
-        }
-      }
-    },
-    "Welcome to Sleeves" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sleevesへようこそ"
-          }
-        }
-      }
-    },
-    "Welcome to Sleeves…" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sleevesへようこそ…"
           }
         }
       }

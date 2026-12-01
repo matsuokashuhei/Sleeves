@@ -9,110 +9,65 @@
 /* Begin PBXBuildFile section */
 		0530086F4DC549840C5A3BD2 /* ShareDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1376D0F93A4A2C496F3FE1 /* ShareDestination.swift */; };
 		0650668DA5DA907EE27648A6 /* ShowcaseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1244DE182653689F107D8C /* ShowcaseCatalog.swift */; };
-		08C793AA8190CE5FACBCEB3F /* ShortcutInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D69F2681A2A30997B8BC05D /* ShortcutInstaller.swift */; };
-		0DA2CD9F999766FFDB2EFE13 /* ScuffsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E80961FD3E40131AE1F4E5 /* ScuffsPlugin.swift */; };
-		10E8E3EC00870EA6AFFAFCF2 /* ShelfManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B977B4E0818D38B502CB9DD8 /* ShelfManager.swift */; };
 		14527F5BC1CD30D73FAA278E /* DeleteConfirmationDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = E046FD682D441B27CEA64253 /* DeleteConfirmationDialog.swift */; };
 		1C8AACBCA67D9C45FF1E5F13 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9ACA205F2F8F1B7AC42319B /* OnboardingView.swift */; };
 		1D8A876EFBFA213D26A1867C /* ShelfPluginModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 333C11AB6C03887645FBD8FE /* ShelfPluginModel.swift */; };
 		23293CC9B14155419FB5BCC6 /* WoodMaterial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FF7290D02AD8F11BF6048F /* WoodMaterial.swift */; };
-		23B4B7F0CF500921EBAEF1C1 /* Fraunces-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5D4914D625D7F67121B2CB66 /* Fraunces-SemiBold.ttf */; };
-		2475AAD099E5368DE3BF171B /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9ACA205F2F8F1B7AC42319B /* OnboardingView.swift */; };
 		2C8A74353F64306FDF11B7C7 /* ScuffsPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39E80961FD3E40131AE1F4E5 /* ScuffsPlugin.swift */; };
 		2E8C389857C1556F4D6D052F /* PlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DC6AC4B510D4A4D2DA56E46 /* PlaybackEngine.swift */; };
 		2FE54E5E5B93AEC32E7418BF /* LedgeShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 086B44049079FAEA087AF0B9 /* LedgeShelfPlugin.swift */; };
 		30B84BA64C52BAD9C2413A33 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 6AD8663D9E76266BD870B58D /* InfoPlist.xcstrings */; };
 		310FFDE0F22927F2D9523CB3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D083D74A069253F8439FEA6 /* SettingsView.swift */; };
-		33802EB46C2C949C327E6B6D /* AppIconImageProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */; };
-		340129D68B80FD8A7327A0B7 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C55C08BFCEF7D777250CF115 /* Assets.xcassets */; };
 		36AA3D27CC42CA0475A7F5D4 /* LeanDepthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EAADDE08E532A0604AC4A9 /* LeanDepthPlugin.swift */; };
 		372A3C70C8A5D581FE429A7C /* ShelfLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1EF8D833721573FDAD23516 /* ShelfLimits.swift */; };
-		374235C2A2AF80003087DEA7 /* RackShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86407140750ACB1C2D7B77D9 /* RackShelfPlugin.swift */; };
 		3B6B8F6C2C4AAEF2F96C35E5 /* OnboardingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 479DDC8C2F2E386F64AEF5EE /* OnboardingModel.swift */; };
 		3C11C692A4C70FE83F933285 /* ShelfPlugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0944596EE621102CE8CDC718 /* ShelfPlugins.swift */; };
-		3C43A0BF4FAF72CE93E493E5 /* UpdateController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C04AE0D943DA085F914429B0 /* UpdateController.swift */; };
 		3C987C873150E4CADB4A85AD /* OnboardingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 479DDC8C2F2E386F64AEF5EE /* OnboardingModel.swift */; };
-		3F0667DBDE26D25FEB818DD5 /* YellowingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89F883757235264E2B9B39AB /* YellowingPlugin.swift */; };
-		3FE55AE872CED19A03EBAA71 /* SunFadePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D61716AFDCBE9D7F67BCA23 /* SunFadePlugin.swift */; };
-		4845658A2413F22674C0E969 /* ShelfShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50AD9960C77F8436E947F99 /* ShelfShareView.swift */; };
 		4AE494D244CC9639A447F3BC /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4C79D0C8B123222CEDDB7821 /* Localizable.xcstrings */; };
-		4C2F9DE7C1216640F39C0F9A /* MediaCatalogClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF41B33FA65823328513F71D /* MediaCatalogClient.swift */; };
 		4FD9D33F8E582761FB828463 /* WallPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CD7827CF7BEC4D0337E54F /* WallPlugin.swift */; };
 		51BCD3836ED37BFF31181DDD /* ShelfSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */; };
 		524EF33FDF1A9F4ECD5A7F6D /* ShelfPluginModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 333C11AB6C03887645FBD8FE /* ShelfPluginModel.swift */; };
 		55799422F6251340D73AC78B /* RackShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86407140750ACB1C2D7B77D9 /* RackShelfPlugin.swift */; };
 		572915460A46C9CA9DEBA8B3 /* SunFadePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D61716AFDCBE9D7F67BCA23 /* SunFadePlugin.swift */; };
 		5A420E873AEBABBA2682661E /* RingWearPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A4E3D03C23A31A2E74EC67 /* RingWearPlugin.swift */; };
-		5A7C1932994716C84305F67E /* EdgeWearPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A68BF0B3EFB56E7A67F01AC /* EdgeWearPlugin.swift */; };
-		5B3D55D8B71DBB710C7BD311 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = 6989FE0B101E8FF04306BD42 /* Sparkle */; };
+		5ED6B18AEE74FA1AFEDF17E8 /* InAppPlaybackModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1D81667AB1EF8C123108046 /* InAppPlaybackModel.swift */; };
 		6042B95FB6550EC9501498DC /* SleeveGlossPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9263D02CD4E12DD2CD132CD /* SleeveGlossPlugin.swift */; };
 		6189E5ADE16F4EA01A2AC4D8 /* ShowcaseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1244DE182653689F107D8C /* ShowcaseCatalog.swift */; };
-		655CE39CEE35CF1612663123 /* ShelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89450E30E25685549753D22E /* ShelfView.swift */; };
-		66EBE52548A2A0FC3A9E2429 /* ShareWatermarkLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D743F9CF27C549CC0B41593 /* ShareWatermarkLayout.swift */; };
-		67ED7C55ADB67327065292B9 /* WindowGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 746AFC0300C12CB0FE1CF9E9 /* WindowGlass.swift */; };
 		6B4044DBC6FA6E472AF352B7 /* EdgeWearPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A68BF0B3EFB56E7A67F01AC /* EdgeWearPlugin.swift */; };
 		6C94F3F0277E666C2582AFCB /* MediaCatalogClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF41B33FA65823328513F71D /* MediaCatalogClient.swift */; };
 		6E4A486DA84736CF585B9B32 /* ShareWatermarkLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D743F9CF27C549CC0B41593 /* ShareWatermarkLayout.swift */; };
 		6FBE45B914FD317B904F745B /* ShelfSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */; };
-		706EAFFEA2FE94B4A40A5848 /* SocialShareServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEED9E0059C2F2F2C6310524 /* SocialShareServices.swift */; };
-		71A849B40A25318B2CD6FFEC /* WoodMaterial.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41FF7290D02AD8F11BF6048F /* WoodMaterial.swift */; };
-		71C310AAE6A9876B1E800467 /* SleeveGlossPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9263D02CD4E12DD2CD132CD /* SleeveGlossPlugin.swift */; };
-		744CF4DAB142DBE8F295EC58 /* ShelfSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */; };
-		7482AC4614038F08324093E6 /* LedgeShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 086B44049079FAEA087AF0B9 /* LedgeShelfPlugin.swift */; };
 		749DACE5D49DB33ED66025CF /* ShelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89450E30E25685549753D22E /* ShelfView.swift */; };
-		7A67E7C21864971B349DC511 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D083D74A069253F8439FEA6 /* SettingsView.swift */; };
 		7D92F661ADBDAF268398EAC9 /* AppIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E90202CD008FCAD8D992A07 /* AppIconManager.swift */; };
-		7EDE37ECEA58888296DBF24F /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 6AD8663D9E76266BD870B58D /* InfoPlist.xcstrings */; };
-		7FCFE5C8CF7F8A5B4AEB1814 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4C79D0C8B123222CEDDB7821 /* Localizable.xcstrings */; };
-		821B0C034C953254A6558D1C /* AppIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E90202CD008FCAD8D992A07 /* AppIconManager.swift */; };
+		80DC6C7A867B00EC4C3A72D8 /* InAppPlaybackModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1D81667AB1EF8C123108046 /* InAppPlaybackModel.swift */; };
 		84C197951D02632320A6551B /* AppIconImageProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */; };
 		853570E2DF2C1B7598C44B79 /* PlaylistPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74E8B7D55244864A35A382B1 /* PlaylistPlayer.swift */; };
 		89F6C7894E6035DF9E8087B6 /* PlaybackMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16BAD216837A72A5E7D86F25 /* PlaybackMonitor.swift */; };
 		8A336BC9A364DBE8C3450360 /* YellowingPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89F883757235264E2B9B39AB /* YellowingPlugin.swift */; };
-		8F5E91289B65093E24B37C6B /* ShelfLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1EF8D833721573FDAD23516 /* ShelfLimits.swift */; };
 		909930919946830D144E91DF /* SleevesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 076C38BF58785AB29A881D36 /* SleevesApp.swift */; };
 		91BFF7B9C97F64CF2A3488AF /* ShareDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1376D0F93A4A2C496F3FE1 /* ShareDestination.swift */; };
-		93E5F41AA538942931CF620B /* WallPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CD7827CF7BEC4D0337E54F /* WallPlugin.swift */; };
 		95E282EFEA12C73C2DB07931 /* AmbientLightPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0929845E7A34DFB12279D8 /* AmbientLightPlugin.swift */; };
 		99A76442DD95C19F3CBBA632 /* MediaEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3539282E2D00D87494F193BB /* MediaEntry.swift */; };
-		9CB4BC845962E8C27105B294 /* SleevesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 076C38BF58785AB29A881D36 /* SleevesApp.swift */; };
-		A0591026318E00DCC90239D8 /* OnboardingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 479DDC8C2F2E386F64AEF5EE /* OnboardingModel.swift */; };
-		A43E818F820B64E60A824BB6 /* ShowcaseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1244DE182653689F107D8C /* ShowcaseCatalog.swift */; };
 		A4542433A9501656DB1F8D05 /* AppIconImageProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */; };
 		A57621AFD02F86992E7D0CA1 /* Fraunces-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5D4914D625D7F67121B2CB66 /* Fraunces-SemiBold.ttf */; };
 		A69289ADA2FEDCBDD143DE97 /* ShelfLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1EF8D833721573FDAD23516 /* ShelfLimits.swift */; };
-		A96FC8F3B798035CE0ACB834 /* Sleeves Playback.shortcut in Resources */ = {isa = PBXBuildFile; fileRef = 28CD90CC9146332D9652C19A /* Sleeves Playback.shortcut */; };
-		BD38096F88F1D5B4CA885A55 /* SpotifyCatalogClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A325F4CB2533AF599532FA7 /* SpotifyCatalogClient.swift */; };
-		C2C91623F1C5FDB51B4F0580 /* AmbientLightPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD0929845E7A34DFB12279D8 /* AmbientLightPlugin.swift */; };
 		C4B88742C039AEAD682F2679 /* SocialShareServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEED9E0059C2F2F2C6310524 /* SocialShareServices.swift */; };
 		CB160F3DD3AFF9982069A66C /* WindowGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 746AFC0300C12CB0FE1CF9E9 /* WindowGlass.swift */; };
 		CC1D776C8576AEF88AFA4A01 /* ShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DC6D43E127302A017ECFCC3 /* ShelfStore.swift */; };
 		CC38EAB7D761246F761F7A3D /* OnboardingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 688C4EDCC2F2E326CF16219C /* OnboardingTests.swift */; };
 		CC3BBA667473DD165696E5EC /* ShareDestinationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B857A8A62CE4A619D4C8382 /* ShareDestinationTests.swift */; };
 		CF31AB839A9F454C2D70EC1B /* Sleeves Playback.shortcut in Resources */ = {isa = PBXBuildFile; fileRef = 28CD90CC9146332D9652C19A /* Sleeves Playback.shortcut */; };
-		D08EBFF8952AB3440A7345C5 /* MediaEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3539282E2D00D87494F193BB /* MediaEntry.swift */; };
-		D1DB2EE7DB2E840DC5BC3AD3 /* LeanDepthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EAADDE08E532A0604AC4A9 /* LeanDepthPlugin.swift */; };
 		D621FF72C61F733A2EC78B6F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C55C08BFCEF7D777250CF115 /* Assets.xcassets */; };
-		D76CE56D9F8D07B54744F8B1 /* ShelfPlugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0944596EE621102CE8CDC718 /* ShelfPlugins.swift */; };
-		DB36A68D538D8625180613D5 /* ShelfPluginModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 333C11AB6C03887645FBD8FE /* ShelfPluginModel.swift */; };
+		D91D27FB4B76F211A99BB382 /* NowPlayingPillView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B4A8D1B1AA55BFE7F943B8C /* NowPlayingPillView.swift */; };
 		DBE67BF58F811E2080728CF3 /* ShortcutInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D69F2681A2A30997B8BC05D /* ShortcutInstaller.swift */; };
 		DDABF234814C3FDE69E7A83E /* SpotifyCatalogClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A325F4CB2533AF599532FA7 /* SpotifyCatalogClient.swift */; };
-		DE51E1FE4E2E8C6E49355C5D /* ShareDestination.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB1376D0F93A4A2C496F3FE1 /* ShareDestination.swift */; };
-		DF812B4F867C9786A0FEFBE9 /* PlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DC6AC4B510D4A4D2DA56E46 /* PlaybackEngine.swift */; };
-		E0E8E7B539E2C2AEA23E4BA3 /* ShowcaseMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */; };
 		E2212A64E8471BBC35455810 /* ShowcaseMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */; };
 		E540364A4E59BF9CF365B764 /* ShelfShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50AD9960C77F8436E947F99 /* ShelfShareView.swift */; };
-		E5AEC9B2926A69F5C91AE208 /* DeleteConfirmationDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = E046FD682D441B27CEA64253 /* DeleteConfirmationDialog.swift */; };
-		E5FC0E56B9A4505B26FE5243 /* ShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DC6D43E127302A017ECFCC3 /* ShelfStore.swift */; };
-		E855DA3D6EB5CE5F9B7C9227 /* PlaybackMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16BAD216837A72A5E7D86F25 /* PlaybackMonitor.swift */; };
 		E93F1FD460B4040AAA844D06 /* SleevesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A36145D49F625C035F8E32 /* SleevesTests.swift */; };
-		E98A22BA21A65B626B9538A1 /* RingWearPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A4E3D03C23A31A2E74EC67 /* RingWearPlugin.swift */; };
 		F249D40BCAC2E70268EF5CC3 /* ShareWatermarkLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D743F9CF27C549CC0B41593 /* ShareWatermarkLayout.swift */; };
 		F77B8FB0261C233F5B13803D /* StoreShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC4471CBB5F71E05376E8143 /* StoreShelfPlugin.swift */; };
 		F8CA5E58AC015EEFFDA417FD /* ShelfManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B977B4E0818D38B502CB9DD8 /* ShelfManager.swift */; };
 		F98A001F6F823EA07106B9E0 /* MediaEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3539282E2D00D87494F193BB /* MediaEntry.swift */; };
-		FBC24611861DF519C5727719 /* PlaylistPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74E8B7D55244864A35A382B1 /* PlaylistPlayer.swift */; };
-		FF98BCC4AF6D88212C3E900A /* StoreShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC4471CBB5F71E05376E8143 /* StoreShelfPlugin.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -134,6 +89,7 @@
 		53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfSettings.swift; sourceTree = "<group>"; };
 		56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconImageProcessor.swift; sourceTree = "<group>"; };
 		5A68BF0B3EFB56E7A67F01AC /* EdgeWearPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeWearPlugin.swift; sourceTree = "<group>"; };
+		5B4A8D1B1AA55BFE7F943B8C /* NowPlayingPillView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingPillView.swift; sourceTree = "<group>"; };
 		5B857A8A62CE4A619D4C8382 /* ShareDestinationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareDestinationTests.swift; sourceTree = "<group>"; };
 		5D26DB40A353E93D6B01093A /* SleevesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SleevesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5D4914D625D7F67121B2CB66 /* Fraunces-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fraunces-SemiBold.ttf"; sourceTree = "<group>"; };
@@ -159,28 +115,16 @@
 		B977B4E0818D38B502CB9DD8 /* ShelfManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfManager.swift; sourceTree = "<group>"; };
 		BB1376D0F93A4A2C496F3FE1 /* ShareDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareDestination.swift; sourceTree = "<group>"; };
 		BD0929845E7A34DFB12279D8 /* AmbientLightPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmbientLightPlugin.swift; sourceTree = "<group>"; };
-		C04AE0D943DA085F914429B0 /* UpdateController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UpdateController.swift; sourceTree = "<group>"; };
 		C3CD7827CF7BEC4D0337E54F /* WallPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallPlugin.swift; sourceTree = "<group>"; };
 		C55C08BFCEF7D777250CF115 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C9263D02CD4E12DD2CD132CD /* SleeveGlossPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleeveGlossPlugin.swift; sourceTree = "<group>"; };
 		C9EAADDE08E532A0604AC4A9 /* LeanDepthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeanDepthPlugin.swift; sourceTree = "<group>"; };
 		E046FD682D441B27CEA64253 /* DeleteConfirmationDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteConfirmationDialog.swift; sourceTree = "<group>"; };
 		EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShowcaseMode.swift; sourceTree = "<group>"; };
+		F1D81667AB1EF8C123108046 /* InAppPlaybackModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPlaybackModel.swift; sourceTree = "<group>"; };
 		FC4471CBB5F71E05376E8143 /* StoreShelfPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreShelfPlugin.swift; sourceTree = "<group>"; };
-		FDE46E0E35D70F72557C005D /* SleevesAppStore.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SleevesAppStore.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		FF41B33FA65823328513F71D /* MediaCatalogClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaCatalogClient.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
-
-/* Begin PBXFrameworksBuildPhase section */
-		0BFFB3D08C5D9DAF925F378B /* Frameworks */ = {
-			isa = PBXFrameworksBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				5B3D55D8B71DBB710C7BD311 /* Sparkle in Frameworks */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
-/* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
 		15A73A2B37D9A08368D98588 /* Shelf */ = {
@@ -208,6 +152,7 @@
 			isa = PBXGroup;
 			children = (
 				56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */,
+				F1D81667AB1EF8C123108046 /* InAppPlaybackModel.swift */,
 				FF41B33FA65823328513F71D /* MediaCatalogClient.swift */,
 				3539282E2D00D87494F193BB /* MediaEntry.swift */,
 				479DDC8C2F2E386F64AEF5EE /* OnboardingModel.swift */,
@@ -288,6 +233,7 @@
 				E046FD682D441B27CEA64253 /* DeleteConfirmationDialog.swift */,
 				6AD8663D9E76266BD870B58D /* InfoPlist.xcstrings */,
 				4C79D0C8B123222CEDDB7821 /* Localizable.xcstrings */,
+				5B4A8D1B1AA55BFE7F943B8C /* NowPlayingPillView.swift */,
 				A9ACA205F2F8F1B7AC42319B /* OnboardingView.swift */,
 				16BAD216837A72A5E7D86F25 /* PlaybackMonitor.swift */,
 				9D083D74A069253F8439FEA6 /* SettingsView.swift */,
@@ -296,7 +242,6 @@
 				28CD90CC9146332D9652C19A /* Sleeves Playback.shortcut */,
 				076C38BF58785AB29A881D36 /* SleevesApp.swift */,
 				AEED9E0059C2F2F2C6310524 /* SocialShareServices.swift */,
-				C04AE0D943DA085F914429B0 /* UpdateController.swift */,
 				746AFC0300C12CB0FE1CF9E9 /* WindowGlass.swift */,
 				24029344671DF9AA9E1A2FBB /* Fonts */,
 				6FAAABE105DCD2053A3EFF04 /* Plugins */,
@@ -308,7 +253,6 @@
 			isa = PBXGroup;
 			children = (
 				37EC8BF4FEAE187E8EB4FDE1 /* Sleeves.app */,
-				FDE46E0E35D70F72557C005D /* SleevesAppStore.app */,
 				5D26DB40A353E93D6B01093A /* SleevesTests.xctest */,
 			);
 			name = Products;
@@ -317,24 +261,6 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
-		11AC02E698336B7E62A64494 /* SleevesAppStore */ = {
-			isa = PBXNativeTarget;
-			buildConfigurationList = E931024A09B1EE128B43A0B4 /* Build configuration list for PBXNativeTarget "SleevesAppStore" */;
-			buildPhases = (
-				09F4452445FECF0C84A7350A /* Sources */,
-				95FF06995F16F711601C36F2 /* Resources */,
-			);
-			buildRules = (
-			);
-			dependencies = (
-			);
-			name = SleevesAppStore;
-			packageProductDependencies = (
-			);
-			productName = SleevesAppStore;
-			productReference = FDE46E0E35D70F72557C005D /* SleevesAppStore.app */;
-			productType = "com.apple.product-type.application";
-		};
 		AAA5416612D87E42DA59783E /* SleevesTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 8A999ACE76F0529419C7CCEE /* Build configuration list for PBXNativeTarget "SleevesTests" */;
@@ -358,7 +284,6 @@
 			buildPhases = (
 				1B45FC2317C40210859ECCDC /* Sources */,
 				24D41CC3DD3F04CD74CF6341 /* Resources */,
-				0BFFB3D08C5D9DAF925F378B /* Frameworks */,
 			);
 			buildRules = (
 			);
@@ -366,7 +291,6 @@
 			);
 			name = Sleeves;
 			packageProductDependencies = (
-				6989FE0B101E8FF04306BD42 /* Sparkle */,
 			);
 			productName = Sleeves;
 			productReference = 37EC8BF4FEAE187E8EB4FDE1 /* Sleeves.app */;
@@ -381,10 +305,6 @@
 				BuildIndependentTargetsInParallel = YES;
 				LastUpgradeCheck = 1600;
 				TargetAttributes = {
-					11AC02E698336B7E62A64494 = {
-						DevelopmentTeam = CY4LJR5KMM;
-						ProvisioningStyle = Automatic;
-					};
 					AAA5416612D87E42DA59783E = {
 						DevelopmentTeam = CY4LJR5KMM;
 						ProvisioningStyle = Automatic;
@@ -410,16 +330,12 @@
 			);
 			mainGroup = 7D530DF8E3A695D7653BCAE0;
 			minimizedProjectReferenceProxies = 1;
-			packageReferences = (
-				9F4F53701F4CED1A430646F8 /* XCRemoteSwiftPackageReference "Sparkle" */,
-			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = ED8D3F11127092C35E4EEBE8 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
 			targets = (
 				EA593EBD1823BC432F75034A /* Sleeves */,
-				11AC02E698336B7E62A64494 /* SleevesAppStore */,
 				AAA5416612D87E42DA59783E /* SleevesTests */,
 			);
 		};
@@ -438,74 +354,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
-		95FF06995F16F711601C36F2 /* Resources */ = {
-			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				340129D68B80FD8A7327A0B7 /* Assets.xcassets in Resources */,
-				23B4B7F0CF500921EBAEF1C1 /* Fraunces-SemiBold.ttf in Resources */,
-				7EDE37ECEA58888296DBF24F /* InfoPlist.xcstrings in Resources */,
-				7FCFE5C8CF7F8A5B4AEB1814 /* Localizable.xcstrings in Resources */,
-				A96FC8F3B798035CE0ACB834 /* Sleeves Playback.shortcut in Resources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
-		09F4452445FECF0C84A7350A /* Sources */ = {
-			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-				C2C91623F1C5FDB51B4F0580 /* AmbientLightPlugin.swift in Sources */,
-				33802EB46C2C949C327E6B6D /* AppIconImageProcessor.swift in Sources */,
-				821B0C034C953254A6558D1C /* AppIconManager.swift in Sources */,
-				E5AEC9B2926A69F5C91AE208 /* DeleteConfirmationDialog.swift in Sources */,
-				5A7C1932994716C84305F67E /* EdgeWearPlugin.swift in Sources */,
-				D1DB2EE7DB2E840DC5BC3AD3 /* LeanDepthPlugin.swift in Sources */,
-				7482AC4614038F08324093E6 /* LedgeShelfPlugin.swift in Sources */,
-				4C2F9DE7C1216640F39C0F9A /* MediaCatalogClient.swift in Sources */,
-				D08EBFF8952AB3440A7345C5 /* MediaEntry.swift in Sources */,
-				A0591026318E00DCC90239D8 /* OnboardingModel.swift in Sources */,
-				2475AAD099E5368DE3BF171B /* OnboardingView.swift in Sources */,
-				DF812B4F867C9786A0FEFBE9 /* PlaybackEngine.swift in Sources */,
-				E855DA3D6EB5CE5F9B7C9227 /* PlaybackMonitor.swift in Sources */,
-				FBC24611861DF519C5727719 /* PlaylistPlayer.swift in Sources */,
-				374235C2A2AF80003087DEA7 /* RackShelfPlugin.swift in Sources */,
-				E98A22BA21A65B626B9538A1 /* RingWearPlugin.swift in Sources */,
-				0DA2CD9F999766FFDB2EFE13 /* ScuffsPlugin.swift in Sources */,
-				7A67E7C21864971B349DC511 /* SettingsView.swift in Sources */,
-				DE51E1FE4E2E8C6E49355C5D /* ShareDestination.swift in Sources */,
-				66EBE52548A2A0FC3A9E2429 /* ShareWatermarkLayout.swift in Sources */,
-				8F5E91289B65093E24B37C6B /* ShelfLimits.swift in Sources */,
-				10E8E3EC00870EA6AFFAFCF2 /* ShelfManager.swift in Sources */,
-				DB36A68D538D8625180613D5 /* ShelfPluginModel.swift in Sources */,
-				D76CE56D9F8D07B54744F8B1 /* ShelfPlugins.swift in Sources */,
-				744CF4DAB142DBE8F295EC58 /* ShelfSettings.swift in Sources */,
-				4845658A2413F22674C0E969 /* ShelfShareView.swift in Sources */,
-				E5FC0E56B9A4505B26FE5243 /* ShelfStore.swift in Sources */,
-				655CE39CEE35CF1612663123 /* ShelfView.swift in Sources */,
-				08C793AA8190CE5FACBCEB3F /* ShortcutInstaller.swift in Sources */,
-				A43E818F820B64E60A824BB6 /* ShowcaseCatalog.swift in Sources */,
-				E0E8E7B539E2C2AEA23E4BA3 /* ShowcaseMode.swift in Sources */,
-				71C310AAE6A9876B1E800467 /* SleeveGlossPlugin.swift in Sources */,
-				9CB4BC845962E8C27105B294 /* SleevesApp.swift in Sources */,
-				706EAFFEA2FE94B4A40A5848 /* SocialShareServices.swift in Sources */,
-				BD38096F88F1D5B4CA885A55 /* SpotifyCatalogClient.swift in Sources */,
-				FF98BCC4AF6D88212C3E900A /* StoreShelfPlugin.swift in Sources */,
-				3FE55AE872CED19A03EBAA71 /* SunFadePlugin.swift in Sources */,
-				93E5F41AA538942931CF620B /* WallPlugin.swift in Sources */,
-				67ED7C55ADB67327065292B9 /* WindowGlass.swift in Sources */,
-				71A849B40A25318B2CD6FFEC /* WoodMaterial.swift in Sources */,
-				3F0667DBDE26D25FEB818DD5 /* YellowingPlugin.swift in Sources */,
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-		};
 		0FF621BD38F66A9961CD1FD6 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				84C197951D02632320A6551B /* AppIconImageProcessor.swift in Sources */,
+				80DC6C7A867B00EC4C3A72D8 /* InAppPlaybackModel.swift in Sources */,
 				F98A001F6F823EA07106B9E0 /* MediaEntry.swift in Sources */,
 				3B6B8F6C2C4AAEF2F96C35E5 /* OnboardingModel.swift in Sources */,
 				CC38EAB7D761246F761F7A3D /* OnboardingTests.swift in Sources */,
@@ -529,10 +386,12 @@
 				7D92F661ADBDAF268398EAC9 /* AppIconManager.swift in Sources */,
 				14527F5BC1CD30D73FAA278E /* DeleteConfirmationDialog.swift in Sources */,
 				6B4044DBC6FA6E472AF352B7 /* EdgeWearPlugin.swift in Sources */,
+				5ED6B18AEE74FA1AFEDF17E8 /* InAppPlaybackModel.swift in Sources */,
 				36AA3D27CC42CA0475A7F5D4 /* LeanDepthPlugin.swift in Sources */,
 				2FE54E5E5B93AEC32E7418BF /* LedgeShelfPlugin.swift in Sources */,
 				6C94F3F0277E666C2582AFCB /* MediaCatalogClient.swift in Sources */,
 				99A76442DD95C19F3CBBA632 /* MediaEntry.swift in Sources */,
+				D91D27FB4B76F211A99BB382 /* NowPlayingPillView.swift in Sources */,
 				3C987C873150E4CADB4A85AD /* OnboardingModel.swift in Sources */,
 				1C8AACBCA67D9C45FF1E5F13 /* OnboardingView.swift in Sources */,
 				2E8C389857C1556F4D6D052F /* PlaybackEngine.swift in Sources */,
@@ -561,7 +420,6 @@
 				DDABF234814C3FDE69E7A83E /* SpotifyCatalogClient.swift in Sources */,
 				F77B8FB0261C233F5B13803D /* StoreShelfPlugin.swift in Sources */,
 				572915460A46C9CA9DEBA8B3 /* SunFadePlugin.swift in Sources */,
-				3C43A0BF4FAF72CE93E493E5 /* UpdateController.swift in Sources */,
 				4FD9D33F8E582761FB828463 /* WallPlugin.swift in Sources */,
 				CB160F3DD3AFF9982069A66C /* WindowGlass.swift in Sources */,
 				23293CC9B14155419FB5BCC6 /* WoodMaterial.swift in Sources */,
@@ -576,6 +434,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sleeves/Sleeves.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sleeves/Info.plist;
@@ -597,6 +456,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Sleeves/Sleeves.entitlements;
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Sleeves/Info.plist;
@@ -665,7 +525,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = CY4LJR5KMM;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -685,7 +545,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.10.1;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -732,7 +592,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = CY4LJR5KMM;
 				ENABLE_NS_ASSERTIONS = NO;
@@ -746,7 +606,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 0.10.1;
+				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -756,30 +616,6 @@
 				SWIFT_VERSION = 5.0;
 			};
 			name = Release;
-		};
-		9DCFF12FD1F1E9DDA668EC6D /* Debug */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = "Sleeves/Sleeves-AppStore.entitlements";
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Sleeves/Info-AppStore.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Sleeves;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Used to control playback and check currently playing albums in Apple Music, Spotify, and Shortcuts.";
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Used to fetch albums and playlists from the Apple Music catalog and play them.";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cacheandbuffer.Sleeves;
-				PRODUCT_NAME = Sleeves;
-				SDKROOT = macosx;
-			};
-			name = Debug;
 		};
 		BA3FAF9BF2CB7DCDFD216432 /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -796,30 +632,6 @@
 				SDKROOT = macosx;
 			};
 			name = Debug;
-		};
-		C76FF319E5EB6D176D15CE90 /* Release */ = {
-			isa = XCBuildConfiguration;
-			buildSettings = {
-				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
-				CODE_SIGN_ENTITLEMENTS = "Sleeves/Sleeves-AppStore.entitlements";
-				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1;
-				GENERATE_INFOPLIST_FILE = YES;
-				INFOPLIST_FILE = "Sleeves/Info-AppStore.plist";
-				INFOPLIST_KEY_CFBundleDisplayName = Sleeves;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Used to control playback and check currently playing albums in Apple Music, Spotify, and Shortcuts.";
-				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Used to fetch albums and playlists from the Apple Music catalog and play them.";
-				LD_RUNPATH_SEARCH_PATHS = (
-					"$(inherited)",
-					"@executable_path/../Frameworks",
-				);
-				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.cacheandbuffer.Sleeves;
-				PRODUCT_NAME = Sleeves;
-				SDKROOT = macosx;
-			};
-			name = Release;
 		};
 /* End XCBuildConfiguration section */
 
@@ -851,35 +663,7 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
-		E931024A09B1EE128B43A0B4 /* Build configuration list for PBXNativeTarget "SleevesAppStore" */ = {
-			isa = XCConfigurationList;
-			buildConfigurations = (
-				9DCFF12FD1F1E9DDA668EC6D /* Debug */,
-				C76FF319E5EB6D176D15CE90 /* Release */,
-			);
-			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
-		};
 /* End XCConfigurationList section */
-
-/* Begin XCRemoteSwiftPackageReference section */
-		9F4F53701F4CED1A430646F8 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/sparkle-project/Sparkle";
-			requirement = {
-				kind = exactVersion;
-				version = 2.10.1;
-			};
-		};
-/* End XCRemoteSwiftPackageReference section */
-
-/* Begin XCSwiftPackageProductDependency section */
-		6989FE0B101E8FF04306BD42 /* Sparkle */ = {
-			isa = XCSwiftPackageProductDependency;
-			package = 9F4F53701F4CED1A430646F8 /* XCRemoteSwiftPackageReference "Sparkle" */;
-			productName = Sparkle;
-		};
-/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = E87B86A11BA4AFC5AB8EF113 /* Project object */;
 }

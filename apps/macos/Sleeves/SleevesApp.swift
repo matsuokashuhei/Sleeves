@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import MusicKit
 import SwiftUI
 import os
 
@@ -25,63 +26,31 @@ struct SleevesApp: App {
 
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
 
-    #if canImport(Sparkle)
-    /// Sparkleのアップデーター。--catalog-test(CLI)モードでは生成しない:
-    /// その経路はウィンドウを出さず即exitするため、Sparkleのスケジューラを
-    /// 起動してはいけない。起動時の自動チェックはUpdateController側の
-    /// startingUpdater:true + Info.plistのSUEnableAutomaticChecksに任せる
-    /// (アプリ側にトリガーコードは要らない)。
-    private let updaterController: UpdateController?
-    #endif
-
     init() {
-        // デバッグ: `--catalog-test <url>` で起動するとUIを出さずに
-        // MediaCatalogClient.fetch を実行して結果をログに出す。
-        // MusicKit(App Service)の有効性をCLIから検証するための経路。
+        // デバッグ: `--catalog-test <url> [--play] [--stop]` で起動するとUIを出さずに
+        // MediaCatalogClient.fetch (および任意の再生・停止検証)を実行して結果をログに出す。
+        // MusicKit(App Service)や App Sandbox 下の AppleEvent 再生制御をCLIから検証するための経路。
         if let url = Self.catalogTestArgument() {
-            #if canImport(Sparkle)
-            updaterController = nil
-            #endif
             let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "CatalogTest")
-            logger.notice("catalog-test start url=\(url, privacy: .public)")
             let shouldPlay = ProcessInfo.processInfo.arguments.contains("--play")
+            let shouldStop = ProcessInfo.processInfo.arguments.contains("--stop")
+            logger.notice("catalog-test start url=\(url, privacy: .public) play=\(shouldPlay, privacy: .public) stop=\(shouldStop, privacy: .public)")
             Task {
-                defer { exit(0) }
-                guard let parsed = MediaURLParser.parse(url) else {
-                    logger.error("catalog-test: parse failed")
-                    return
-                }
-                do {
-                    let entry = try await MediaCatalogClient.fetch(parsed)
-                    logger.notice("catalog-test OK: \(entry.kind.rawValue, privacy: .public) \(entry.title, privacy: .public) / \(entry.artist, privacy: .public) artwork=\(entry.artworkURL, privacy: .public)")
-                    // `--play` も付いていたら再生まで試す(ApplicationMusicPlayerの検証用)
-                    if shouldPlay {
-                        try await PlaybackEngine.play(entry)
-                        logger.notice("catalog-test play() OK, observing for 10s")
-                        try await Task.sleep(nanoseconds: 10_000_000_000)
-                    }
-                } catch {
-                    logger.error("catalog-test FAILED: \(String(describing: error), privacy: .public)")
-                }
+                let exitCode = await Self.runCatalogTest(
+                    url: url,
+                    shouldPlay: shouldPlay,
+                    shouldStop: shouldStop,
+                    logger: logger
+                )
+                exit(exitCode)
             }
         } else if let outputPath = Self.sharePreviewArgument() {
-            #if canImport(Sparkle)
-            updaterController = nil
-            #endif
             let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "SharePreview")
             logger.notice("share-preview start output=\(outputPath, privacy: .public)")
             Task { @MainActor in
                 let exitCode = await Self.runSharePreview(outputPath: outputPath, logger: logger)
                 exit(exitCode)
             }
-        } else {
-            #if canImport(Sparkle)
-            updaterController = UpdateController()
-            #else
-            let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "Update")
-            let channel = "AppStore"
-            logger.notice("Sparkle updater disabled: distribution=\(channel, privacy: .public)")
-            #endif
         }
     }
 
@@ -91,6 +60,119 @@ struct SleevesApp: App {
             return nil
         }
         return args[i + 1]
+    }
+
+    private static func runCatalogTest(
+        url: String,
+        shouldPlay: Bool,
+        shouldStop: Bool,
+        logger: Logger
+    ) async -> Int32 {
+        guard let parsed = MediaURLParser.parse(url) else {
+            logger.error("catalog-test: parse failed")
+            return shouldStop ? 1 : 0
+        }
+        do {
+            let entry = try await MediaCatalogClient.fetch(parsed)
+            logger.notice("catalog-test OK: \(entry.provider.rawValue, privacy: .public) \(entry.kind.rawValue, privacy: .public) \(entry.title, privacy: .public) / \(entry.artist, privacy: .public) artwork=\(entry.artworkURL, privacy: .public)")
+
+            if shouldPlay && shouldStop {
+                try await PlaybackEngine.play(entry)
+                logger.notice("catalog-test play() requested, waiting for isPlaying=true (up to 15s)")
+                let started = await waitForPlaybackState(
+                    for: entry,
+                    expectedPlaying: true,
+                    timeout: 15,
+                    logger: logger
+                )
+                guard started else {
+                    logger.error("catalog-test FAILED: playback did not start within 15s")
+                    return 1
+                }
+
+                try await PlaybackEngine.stop(entry)
+                logger.notice("catalog-test stop() requested, waiting for isPlaying=false (up to 10s)")
+                let stopped = await waitForPlaybackState(
+                    for: entry,
+                    expectedPlaying: false,
+                    timeout: 10,
+                    logger: logger
+                )
+                guard stopped else {
+                    logger.error("catalog-test FAILED: playback did not stop within 10s")
+                    return 1
+                }
+                logger.notice("catalog-test play+stop verification PASSED")
+                return 0
+            } else if shouldPlay {
+                // `--play` 単独は後方互換: 再生して10秒間観測する
+                try await PlaybackEngine.play(entry)
+                logger.notice("catalog-test play() OK, observing for 10s")
+                try await Task.sleep(nanoseconds: 10_000_000_000)
+                return 0
+            } else if shouldStop {
+                try await PlaybackEngine.stop(entry)
+                logger.notice("catalog-test stop() requested, waiting for isPlaying=false (up to 10s)")
+                let stopped = await waitForPlaybackState(
+                    for: entry,
+                    expectedPlaying: false,
+                    timeout: 10,
+                    logger: logger
+                )
+                guard stopped else {
+                    logger.error("catalog-test FAILED: playback did not stop within 10s")
+                    return 1
+                }
+                logger.notice("catalog-test stop verification PASSED")
+                return 0
+            }
+            return 0
+        } catch {
+            logger.error("catalog-test FAILED: \(String(describing: error), privacy: .public)")
+            return shouldStop ? 1 : 0
+        }
+    }
+
+    private static func currentPlaybackState(for entry: MediaEntry) async -> (isPlaying: Bool, album: String?)? {
+        switch entry.provider {
+        case .appleMusic:
+            switch entry.kind {
+            case .album:
+                guard let info = await PlaybackEngine.nowPlayingInfo() else { return nil }
+                return (info.isPlaying, info.album)
+            case .playlist:
+                let playing = ApplicationMusicPlayer.shared.state.playbackStatus == .playing
+                return (playing, entry.title)
+            }
+        case .spotify:
+            guard let info = await PlaybackEngine.spotifyNowPlayingInfo() else { return nil }
+            return (info.isPlaying, info.album)
+        }
+    }
+
+    private static func waitForPlaybackState(
+        for entry: MediaEntry,
+        expectedPlaying: Bool,
+        timeout: TimeInterval,
+        logger: Logger
+    ) async -> Bool {
+        let deadline = Date().addingTimeInterval(timeout)
+        var lastInfo: (isPlaying: Bool, album: String?)?
+        while true {
+            let info = await currentPlaybackState(for: entry)
+            lastInfo = info
+            if info?.isPlaying == expectedPlaying {
+                logger.notice("catalog-test state confirmed: provider=\(entry.provider.rawValue, privacy: .public) isPlaying=\(expectedPlaying, privacy: .public) album=\(info?.album ?? "(none)", privacy: .public)")
+                return true
+            }
+            if Date() >= deadline {
+                break
+            }
+            try? await Task.sleep(nanoseconds: 500_000_000)
+        }
+        let actualText = lastInfo.map { String($0.isPlaying) } ?? "nil"
+        logger.error("catalog-test state timeout(\(timeout, privacy: .public)s): provider=\(entry.provider.rawValue, privacy: .public) expected=\(expectedPlaying, privacy: .public) actual=\(actualText, privacy: .public)")
+        return false
     }
 
     private static func sharePreviewArgument() -> String? {
@@ -185,23 +267,6 @@ struct SleevesApp: App {
             CommandGroup(replacing: .newItem) {
                 NewShelfMenuButton()
             }
-            #if canImport(Sparkle)
-            // 「Check for Updates…」をアプリメニュー(Aboutの下)に追加。
-            // 確認UI(最新です/新バージョンあり/進捗)はすべてSparkle標準に任せる
-            CommandGroup(after: .appInfo) {
-                Button("Check for Updates…") {
-                    let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "Update")
-                    logger.notice("menu: Check for Updates clicked")
-                    if let updater = updaterController?.updater {
-                        updater.checkForUpdates()
-                    } else {
-                        // --catalog-test経路ではUpdaterを作らない(メニュー自体
-                        // 表示されないはずだが、来たらno-opでなくログに残す)
-                        logger.error("check for updates: updater not initialized")
-                    }
-                }
-            }
-            #endif
             CommandGroup(replacing: .help) {
                 Button("Welcome to Sleeves…") {
                     OnboardingCoordinator.shared.openManualInitial()

@@ -22,10 +22,6 @@ make run
 
 # アプリログ取得(debugレベルを含めるには --info が必要)
 make logs
-
-# Sparkle更新ログ取得
-/usr/bin/log show --last 5m --style compact --info \
-  --predicate 'subsystem CONTAINS "sparkle"'
 ```
 
 - `xcode-select` は CLT 向きのため、`xcodebuild` / `xcodegen` には必ず `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer` を付ける。
@@ -43,7 +39,6 @@ make logs
     --catalog-test "https://music.apple.com/jp/album/brown-sugar/1440842296" [--play]
   ```
   - UI を出さずに `MediaCatalogClient.fetch` (+ `--play` で `PlaybackEngine.play`) を実行し、結果をログ(`category: "CatalogTest"`)に出して終了する(`SleevesApp.init`)。
-  - `--catalog-test` 経路では `UpdateController` (Sparkle) を生成しない。
 - **クローム(ツールバー・信号ボタン)見た目確認**:
   - `Sleeves --chrome-preview`
   - 起動 1.5 秒後にプライマリウィンドウのツールバーと信号ボタンを強制表示する(3 秒で自動非表示)。マウス移動を合成せずにスクリーンショットで見た目を確認する用途。

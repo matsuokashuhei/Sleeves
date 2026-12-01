@@ -1,3 +1,4 @@
-zone_id      = "<CLOUDFLARE_ZONE_ID>"
-project_name = "sleeves-web"
-subdomain    = "sleeves"
+zone_id                   = "<CLOUDFLARE_ZONE_ID>"
+project_name              = "sleeves-web"
+subdomain                 = "sleeves"
+email_destination_address = "you@example.com"

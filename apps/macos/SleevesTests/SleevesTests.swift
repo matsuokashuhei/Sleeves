@@ -8,6 +8,7 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import MusicKit
 import Testing
 
 /// MediaURLParser(Shared/MediaEntry.swift)の純ロジックテスト。
@@ -1236,5 +1237,468 @@ struct ShelfSettingsTests {
         let backToFree = unlocked.clamped()
         #expect(backToFree.columns == 4)
         #expect(backToFree.rows == 3)
+    }
+}
+
+/// App Sandbox 下での AppleEvent 再生制御に関する再発防止テスト。
+/// 子プロセス `/usr/bin/osascript` 呼び出しの混入と entitlements の欠落を防ぐ。
+struct AppSandboxAppleEventsTests {
+
+    private static var macOSAppRootURL: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent() // SleevesTests
+            .deletingLastPathComponent() // apps/macos
+    }
+
+    private static func stripComments(from source: String) -> [(lineNumber: Int, code: String)] {
+        var results: [(Int, String)] = []
+        var blockCommentDepth = 0
+        let lines = source.components(separatedBy: .newlines)
+
+        for (index, line) in lines.enumerated() {
+            let chars = Array(line)
+            var i = 0
+            var inString = false
+            var escaped = false
+            var code = ""
+
+            while i < chars.count {
+                let c = chars[i]
+                let next: Character? = (i + 1 < chars.count) ? chars[i + 1] : nil
+
+                if blockCommentDepth > 0 {
+                    if c == "/" && next == "*" {
+                        blockCommentDepth += 1
+                        i += 2
+                    } else if c == "*" && next == "/" {
+                        blockCommentDepth -= 1
+                        i += 2
+                    } else {
+                        i += 1
+                    }
+                    continue
+                }
+
+                if inString {
+                    code.append(c)
+                    if escaped {
+                        escaped = false
+                    } else if c == "\\" {
+                        escaped = true
+                    } else if c == "\"" {
+                        inString = false
+                    }
+                    i += 1
+                    continue
+                }
+
+                if c == "/" && next == "/" {
+                    break
+                } else if c == "/" && next == "*" {
+                    blockCommentDepth += 1
+                    i += 2
+                } else {
+                    if c == "\"" {
+                        inString = true
+                    }
+                    code.append(c)
+                    i += 1
+                }
+            }
+            results.append((index + 1, code))
+        }
+        return results
+    }
+
+    @Test func noOsascriptSubprocessInAppSources() throws {
+        let root = Self.macOSAppRootURL
+        let directories = [
+            root.appendingPathComponent("Shared", isDirectory: true),
+            root.appendingPathComponent("Sleeves", isDirectory: true),
+        ]
+
+        var swiftFiles: [URL] = []
+        for dir in directories {
+            guard let enumerator = FileManager.default.enumerator(
+                at: dir,
+                includingPropertiesForKeys: [.isRegularFileKey]
+            ) else {
+                Issue.record("Failed to enumerate \(dir.path)")
+                return
+            }
+            for case let fileURL as URL in enumerator where fileURL.pathExtension == "swift" {
+                swiftFiles.append(fileURL)
+            }
+        }
+
+        #expect(!swiftFiles.isEmpty)
+
+        var violations: [String] = []
+        for fileURL in swiftFiles {
+            let content = try String(contentsOf: fileURL, encoding: .utf8)
+            for (lineNumber, code) in Self.stripComments(from: content) {
+                if code.contains("\"/usr/bin/osascript\"") {
+                    let relativePath = fileURL.path.replacingOccurrences(of: root.path + "/", with: "")
+                    violations.append("\(relativePath):\(lineNumber)")
+                }
+            }
+        }
+
+        #expect(
+            violations.isEmpty,
+            "App Sandbox forbids /usr/bin/osascript subprocesses; use NSAppleScript instead. Found in: \(violations.joined(separator: ", "))"
+        )
+    }
+
+    @Test func sandboxEntitlementsIncludeAppleEventExceptions() throws {
+        let entitlementsURL = Self.macOSAppRootURL
+            .appendingPathComponent("Sleeves/Sleeves.entitlements")
+        let data = try Data(contentsOf: entitlementsURL)
+        let plistObject = try PropertyListSerialization.propertyList(
+            from: data,
+            options: [],
+            format: nil
+        )
+        let plist = try #require(plistObject as? [String: Any])
+
+        try #require((plist["com.apple.security.app-sandbox"] as? Bool) == true)
+        let exceptions = try #require(
+            plist["com.apple.security.temporary-exception.apple-events"] as? [String]
+        )
+        #expect(exceptions.contains("com.apple.Music"))
+        #expect(exceptions.contains("com.spotify.client"))
+    }
+}
+
+/// Unified NowPlayingTrack / NowPlayingState / ExternalNowPlayingInfo
+/// (Shared/InAppPlaybackModel.swift) の純ロジックテスト
+struct NowPlayingModelTests {
+
+    private let sampleArtworkURL = URL(string: "https://example.com/art-120x120.jpg")
+
+    private func makeEntry(
+        id: String,
+        provider: MediaEntry.Provider,
+        kind: MediaEntry.Kind,
+        title: String
+    ) -> MediaEntry {
+        MediaEntry(
+            kind: kind,
+            provider: provider,
+            id: id,
+            title: title,
+            artist: "Artist",
+            country: "jp",
+            url: "https://example.com/\(id)",
+            artworkURL: "",
+            addedAt: .distantPast,
+            slotIndex: 0
+        )
+    }
+
+    // MARK: - Title & subtitle fallback
+
+    @Test func subtitleTrimsWhitespaceAndPrefersExplicitSubtitle() {
+        let track = NowPlayingTrack.make(
+            source: .appleMusicPlaylist,
+            entryID: "pl.123",
+            albumTitle: nil,
+            title: "  Midnight Groove ",
+            subtitle: "  The Night Owls \n",
+            fallbackArtist: "Fallback Artist",
+            artworkURL: sampleArtworkURL
+        )
+        #expect(track?.source == .appleMusicPlaylist)
+        #expect(track?.entryID == "pl.123")
+        #expect(track?.title == "Midnight Groove")
+        #expect(track?.subtitle == "The Night Owls")
+        #expect(track?.artworkURL == sampleArtworkURL)
+    }
+
+    @Test func subtitleFallsBackToArtistAndTitleFallsBackToAlbum() {
+        let fromNilSubtitle = NowPlayingTrack.make(
+            source: .appleMusicPlaylist,
+            entryID: "pl.123",
+            albumTitle: nil,
+            title: "Track A",
+            subtitle: nil,
+            fallbackArtist: "  Artist A  ",
+            artworkURL: nil
+        )
+        #expect(fromNilSubtitle?.subtitle == "Artist A")
+
+        let fromBlankSubtitle = NowPlayingTrack.make(
+            source: .appleMusicPlaylist,
+            entryID: "pl.123",
+            albumTitle: nil,
+            title: "Track B",
+            subtitle: "   \t\n ",
+            fallbackArtist: "Artist B",
+            artworkURL: nil
+        )
+        #expect(fromBlankSubtitle?.subtitle == "Artist B")
+
+        let titleFromAlbum = NowPlayingTrack.make(
+            source: .appleMusicAlbum,
+            entryID: nil,
+            albumTitle: "  Kind of Blue ",
+            title: "   ",
+            subtitle: "  ",
+            fallbackArtist: "\n",
+            artworkURL: nil
+        )
+        #expect(titleFromAlbum?.title == "Kind of Blue")
+        #expect(titleFromAlbum?.albumTitle == "Kind of Blue")
+        #expect(titleFromAlbum?.subtitle == nil)
+
+        let emptyBoth = NowPlayingTrack.make(
+            source: .appleMusicAlbum,
+            entryID: nil,
+            albumTitle: " ",
+            title: nil,
+            subtitle: "Artist",
+            artworkURL: nil
+        )
+        #expect(emptyBoth == nil)
+    }
+
+    // MARK: - ExternalNowPlayingInfo.parse
+
+    @Test func parseMusicAppFourFieldOutput() {
+        let sep = ExternalNowPlayingInfo.unitSeparator
+        let playing = ExternalNowPlayingInfo.parse(
+            delimitedOutput: "playing\(sep)Brown Sugar\(sep)Lady\(sep)D'Angelo\n"
+        )
+        #expect(playing == ExternalNowPlayingInfo(
+            state: .playing,
+            album: "Brown Sugar",
+            trackTitle: "Lady",
+            artist: "D'Angelo",
+            artworkURL: nil
+        ))
+        #expect(playing?.isPlaying == true)
+
+        let paused = ExternalNowPlayingInfo.parse(
+            delimitedOutput: "paused\(sep)Brown Sugar\(sep)Lady\(sep)D'Angelo"
+        )
+        #expect(paused?.state == .paused)
+        #expect(paused?.isPlaying == false)
+
+        let stopped = ExternalNowPlayingInfo.parse(
+            delimitedOutput: "stopped\(sep)\(sep)\(sep)"
+        )
+        #expect(stopped == ExternalNowPlayingInfo(
+            state: .stopped,
+            album: nil,
+            trackTitle: nil,
+            artist: nil,
+            artworkURL: nil
+        ))
+    }
+
+    @Test func parseSpotifyFiveFieldOutputAndPreservesPipeCharacters() {
+        let sep = ExternalNowPlayingInfo.unitSeparator
+        let urlString = "https://i.scdn.co/image/ab67616d0000b2731234"
+        let parsed = ExternalNowPlayingInfo.parse(
+            delimitedOutput: "playing\(sep)Live | Tokyo\(sep)Part I | Part II\(sep)A | B\(sep)\(urlString)"
+        )
+        #expect(parsed == ExternalNowPlayingInfo(
+            state: .playing,
+            album: "Live | Tokyo",
+            trackTitle: "Part I | Part II",
+            artist: "A | B",
+            artworkURL: URL(string: urlString)
+        ))
+    }
+
+    @Test func parseRejectsMalformedOutputAndInvalidArtworkURL() {
+        let sep = ExternalNowPlayingInfo.unitSeparator
+        #expect(ExternalNowPlayingInfo.parse(delimitedOutput: "") == nil)
+        #expect(ExternalNowPlayingInfo.parse(delimitedOutput: "playing") == nil)
+        #expect(ExternalNowPlayingInfo.parse(delimitedOutput: "unknown\(sep)Album") == nil)
+
+        let missingArt = ExternalNowPlayingInfo.parse(
+            delimitedOutput: "playing\(sep)Album\(sep)Track\(sep)Artist\(sep)missing value"
+        )
+        #expect(missingArt?.state == .playing)
+        #expect(missingArt?.artworkURL == nil)
+    }
+
+    // MARK: - NowPlayingTrack.matchingEntry(in:)
+
+    @Test func matchingEntryPrefersEntryIDAndDoesNotCrossMatch() {
+        let appleAlbum = makeEntry(id: "am.1", provider: .appleMusic, kind: .album, title: "Shared Title")
+        let applePlaylist = makeEntry(id: "pl.1", provider: .appleMusic, kind: .playlist, title: "Shared Title")
+        let spotifyAlbum = makeEntry(id: "sp.1", provider: .spotify, kind: .album, title: "Shared Title")
+        let spotifyPlaylist = makeEntry(id: "sp.pl.1", provider: .spotify, kind: .playlist, title: "Shared Title")
+        let entries = [appleAlbum, applePlaylist, spotifyAlbum, spotifyPlaylist]
+
+        let byID = NowPlayingTrack(
+            source: .appleMusicPlaylist,
+            entryID: "pl.1",
+            albumTitle: "Shared Title",
+            title: "Song",
+            subtitle: nil,
+            artworkURL: nil
+        )
+        #expect(byID.matchingEntry(in: entries)?.id == "pl.1")
+
+        let missingID = NowPlayingTrack(
+            source: .appleMusicAlbum,
+            entryID: "am.other",
+            albumTitle: "Shared Title",
+            title: "Song",
+            subtitle: nil,
+            artworkURL: nil
+        )
+        #expect(missingID.matchingEntry(in: entries) == nil)
+
+        let appleByAlbum = NowPlayingTrack(
+            source: .appleMusicAlbum,
+            entryID: nil,
+            albumTitle: "Shared Title",
+            title: "Song",
+            subtitle: nil,
+            artworkURL: nil
+        )
+        #expect(appleByAlbum.matchingEntry(in: entries)?.id == "am.1")
+
+        let spotifyByAlbum = NowPlayingTrack(
+            source: .spotify,
+            entryID: nil,
+            albumTitle: "Shared Title",
+            title: "Song",
+            subtitle: nil,
+            artworkURL: nil
+        )
+        #expect(spotifyByAlbum.matchingEntry(in: entries)?.id == "sp.1")
+
+        let playlistWithoutID = NowPlayingTrack(
+            source: .appleMusicPlaylist,
+            entryID: nil,
+            albumTitle: "Shared Title",
+            title: "Song",
+            subtitle: nil,
+            artworkURL: nil
+        )
+        #expect(playlistWithoutID.matchingEntry(in: entries) == nil)
+    }
+
+    // MARK: - NowPlayingState.resolveInApp & resolveUnified
+
+    @Test func resolveInAppTransitionsAcrossPlaybackStatuses() {
+        let track = NowPlayingTrack(
+            source: .appleMusicPlaylist,
+            entryID: "pl.123",
+            albumTitle: nil,
+            title: "Song 1",
+            subtitle: "Artist 1",
+            artworkURL: sampleArtworkURL
+        )
+
+        let playing = NowPlayingState.resolveInApp(
+            playbackStatus: .playing,
+            activeEntryID: "pl.123",
+            track: track
+        )
+        #expect(playing == .playing(track))
+        #expect(playing.isPlaying)
+        #expect(!playing.isPaused)
+        #expect(playing.track == track)
+
+        let paused = NowPlayingState.resolveInApp(
+            playbackStatus: .paused,
+            activeEntryID: "pl.123",
+            track: track
+        )
+        #expect(paused == .paused(track))
+        #expect(!paused.isPlaying)
+        #expect(paused.isPaused)
+        #expect(paused.track == track)
+
+        for inactiveStatus: MusicPlayer.PlaybackStatus in [.stopped, .interrupted, .seekingForward, .seekingBackward] {
+            let resolved = NowPlayingState.resolveInApp(
+                playbackStatus: inactiveStatus,
+                activeEntryID: "pl.123",
+                track: track
+            )
+            #expect(resolved == .inactive)
+        }
+
+        #expect(NowPlayingState.resolveInApp(playbackStatus: .paused, activeEntryID: nil, track: track) == .inactive)
+        #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: "pl.other", track: track) == .inactive)
+        #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: "pl.123", track: nil) == .inactive)
+    }
+
+    @Test func resolveUnifiedFollowsDeterministicPriority() {
+        let inAppTrack = NowPlayingTrack(
+            source: .appleMusicPlaylist,
+            entryID: "pl.1",
+            albumTitle: nil,
+            title: "Playlist Song",
+            subtitle: "A",
+            artworkURL: nil
+        )
+        let musicTrack = NowPlayingTrack(
+            source: .appleMusicAlbum,
+            entryID: "am.1",
+            albumTitle: "Album",
+            title: "Album Song",
+            subtitle: "B",
+            artworkURL: nil
+        )
+        let spotifyTrack = NowPlayingTrack(
+            source: .spotify,
+            entryID: "sp.1",
+            albumTitle: "Spotify Album",
+            title: "Spotify Song",
+            subtitle: "C",
+            artworkURL: sampleArtworkURL
+        )
+
+        // Playing priority: inApp > musicApp > spotify
+        #expect(NowPlayingState.resolveUnified(
+            inApp: .playing(inAppTrack),
+            musicApp: .playing(musicTrack),
+            spotify: .playing(spotifyTrack)
+        ) == .playing(inAppTrack))
+
+        #expect(NowPlayingState.resolveUnified(
+            inApp: .paused(inAppTrack),
+            musicApp: .playing(musicTrack),
+            spotify: .playing(spotifyTrack)
+        ) == .playing(musicTrack))
+
+        #expect(NowPlayingState.resolveUnified(
+            inApp: .paused(inAppTrack),
+            musicApp: .paused(musicTrack),
+            spotify: .playing(spotifyTrack)
+        ) == .playing(spotifyTrack))
+
+        // Paused priority: inApp > musicApp > spotify
+        #expect(NowPlayingState.resolveUnified(
+            inApp: .paused(inAppTrack),
+            musicApp: .paused(musicTrack),
+            spotify: .paused(spotifyTrack)
+        ) == .paused(inAppTrack))
+
+        #expect(NowPlayingState.resolveUnified(
+            inApp: .inactive,
+            musicApp: .paused(musicTrack),
+            spotify: .paused(spotifyTrack)
+        ) == .paused(musicTrack))
+
+        #expect(NowPlayingState.resolveUnified(
+            inApp: .inactive,
+            musicApp: .inactive,
+            spotify: .paused(spotifyTrack)
+        ) == .paused(spotifyTrack))
+
+        // All inactive
+        #expect(NowPlayingState.resolveUnified(
+            inApp: .inactive,
+            musicApp: .inactive,
+            spotify: .inactive
+        ) == .inactive)
     }
 }

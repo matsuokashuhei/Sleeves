@@ -9,6 +9,13 @@ import AppKit
 import SwiftUI
 import os
 
+/// 上部コントロール（信号ボタン背面・右上ツールバー）・下部 Now Playing ピル・
+/// アルバムホバーの再生/停止サークルボタンで共有する黒ティント不透明度。
+/// ここを1箇所変えるだけで4つの濃さが同時に揃う。
+enum ChromeGlassStyle {
+    static let tintOpacity: Double = 0.45
+}
+
 /// ウィンドウ全面に敷くリキッドグラス背景。
 /// macOS 26のNSGlassEffectViewを使い、背面(デスクトップ)を透過して見せる。
 struct GlassBackgroundView: NSViewRepresentable {
@@ -88,9 +95,9 @@ struct WindowConfigurator: NSViewRepresentable {
             if trafficLightGlass == nil {
                 let glass = HitTestlessGlassEffectView()
                 glass.style = .regular
-                // 右上ツールバー(SwiftUI)の `.tint(.black.opacity(0.45))` と
-                // 同じ染め方にして、2つのガラスの見た目を揃える
-                glass.tintColor = NSColor.black.withAlphaComponent(0.45)
+                // 右上ツールバー・Now Playing ピル(SwiftUI)と同じ共有定数で染め、
+                // 3つのガラスの見た目を揃える
+                glass.tintColor = NSColor.black.withAlphaComponent(ChromeGlassStyle.tintOpacity)
                 contentView.addSubview(glass)
                 trafficLightGlass = glass
                 WindowConfigurator.logger.notice("traffic light glass created (windowNumber=\(window.windowNumber, privacy: .public))")

@@ -64,13 +64,13 @@ bash .agents/plugins/install-cursor-plugins.sh
 - **ドラッグ中の `@State` 高頻度更新禁止**: 走行中セッション配下のクロージャが破棄され `EXC_BAD_ACCESS` でクラッシュする。ゴースト追従は 60fps タイマーで命令的に動かす。
 - **座標・余白・間隔の不変条件**: 余白は `ShelfPluginRegistry.effectivePadding`、ピッチは `effectiveSpacing`、ヒット判定・ドロップ・ゴースト着地は `ShelfView.slotVisualRect` を使う（生の設定値やピッチ位置を読むとプラグイン部材とずれる）。
 - **ジャケット面変形フック**: 3D 回転等の幾何変形は `transformJacket` ではなく `transformJacketSurface` に実装する。
-- **EdDSA 秘密鍵の厳重管理**: Sparkle 更新用秘密鍵をコミット・ログ・PR・スクリーンショットに絶対に出さない。
+- **App Sandbox 下での `osascript` 子プロセス禁止**: `/usr/bin/osascript` 子プロセスから AppleEvent を送ると `-10004` (`errAEPrivilegeError`) で失敗する。Music / Spotify 制御は自プロセスの `NSAppleScript` を使う（停止・監視系は `NSRunningApplication` で起動確認してから実行）。
 
 ## リポジトリ構成
 
 - `apps/macos/` — macOS アプリ（Xcode プロジェクト一式）
   - `project.yml` — xcodegen 定義（ターゲット変更はここを編集）
-  - `Sleeves/` — アプリ本体（`SleevesApp.swift`, `ShelfView.swift`, `SettingsView.swift`, `ShelfShareView.swift`, `WindowGlass.swift`, `DeleteConfirmationDialog.swift`, `PlaybackMonitor.swift`, `UpdateController.swift`, `AppIconManager.swift`, `Plugins/`, `Localizable.xcstrings`, `InfoPlist.xcstrings`, `Info.plist`）
+  - `Sleeves/` — アプリ本体（`SleevesApp.swift`, `ShelfView.swift`, `SettingsView.swift`, `ShelfShareView.swift`, `WindowGlass.swift`, `DeleteConfirmationDialog.swift`, `PlaybackMonitor.swift`, `AppIconManager.swift`, `Plugins/`, `Localizable.xcstrings`, `InfoPlist.xcstrings`, `Info.plist`, `Sleeves.entitlements`）
   - `Shared/` — アプリとテストにリンクされる共有層（`MediaEntry.swift`, `MediaCatalogClient.swift`, `SpotifyCatalogClient.swift`, `PlaybackEngine.swift`, `PlaylistPlayer.swift`, `ShortcutInstaller.swift`, `ShelfManager.swift`, `ShelfStore.swift`, `ShelfSettings.swift`, `ShelfPluginModel.swift`, `AppIconImageProcessor.swift`, `ShowcaseCatalog.swift`, `ShowcaseMode.swift`）
   - `SleevesTests/` — 単体テスト
 - `apps/web/` — Mac App Store 向けランディングページ（`site/`, `nginx.conf`, `README.md`）
@@ -87,7 +87,6 @@ bash .agents/plugins/install-cursor-plugins.sh
 - `builder-reviewer-loop` — ビルダー／レビュアー2体による実装・レビューゲート
 - `sleeves-local-verification` — CLI 検証フラグ（`--catalog-test` / `--chrome-preview` / `--delete-dialog-preview`）、`screencapture`、`CGEvent` の手順と制約
 - `sleeves-plugin-dev` — シェルフエフェクトプラグイン（10種フック）と構造スタイル（Store / Ledge / Rack / Wall）の開発ガイド
-- `sleeves-sparkle-release` — Sparkle 2 自動更新、EdDSA 鍵管理、リリース署名・`appcast.xml` 運用
 
 ### 設計メモ（`docs/architecture/`）
 - `docs/architecture/music-playback.md` — Apple Music / MusicKit / Shortcuts / TCC / Spotify 再生・メタデータ取得仕様
