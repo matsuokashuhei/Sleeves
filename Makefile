@@ -28,7 +28,7 @@ TF_STATE_ARGS  := \
 	-e TF_VAR_state_bucket_name
 TF_STATE_RUN   := docker run --rm $(TF_STATE_ARGS) $(TF_IMAGE)
 
-.PHONY: gen build build-mas archive-mas test run logs tf-state-init tf-state-plan tf-state-apply tf-init tf-fmt tf-validate tf-plan tf-apply
+.PHONY: gen build archive test run logs tf-state-init tf-state-plan tf-state-apply tf-init tf-fmt tf-validate tf-plan tf-apply
 
 gen:
 	cd $(MACOS_DIR) && DEVELOPER_DIR=$(DEVELOPER_DIR) xcodegen generate
@@ -38,15 +38,10 @@ build:
 		-project $(PROJECT) -scheme Sleeves -configuration Debug \
 		-derivedDataPath $(DERIVED_DATA) build
 
-build-mas:
+archive:
 	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild \
-		-project $(PROJECT) -scheme SleevesAppStore -configuration Debug \
-		-derivedDataPath .build-mas build
-
-archive-mas:
-	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild \
-		-project $(PROJECT) -scheme SleevesAppStore -configuration Release \
-		-derivedDataPath .build-mas -archivePath .build-mas/Sleeves.xcarchive archive
+		-project $(PROJECT) -scheme Sleeves -configuration Release \
+		-derivedDataPath $(DERIVED_DATA) -archivePath $(DERIVED_DATA)/Sleeves.xcarchive archive
 
 test:
 	DEVELOPER_DIR=$(DEVELOPER_DIR) xcodebuild \

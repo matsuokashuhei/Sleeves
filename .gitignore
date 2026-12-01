@@ -30,7 +30,6 @@ playground.xcworkspace
 # .swiftpm
 
 .build/
-.build-mas/
 
 # CocoaPods
 #
