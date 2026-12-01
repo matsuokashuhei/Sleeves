@@ -64,6 +64,7 @@ bash .agents/plugins/install-cursor-plugins.sh
 - **ドラッグ中の `@State` 高頻度更新禁止**: 走行中セッション配下のクロージャが破棄され `EXC_BAD_ACCESS` でクラッシュする。ゴースト追従は 60fps タイマーで命令的に動かす。
 - **座標・余白・間隔の不変条件**: 余白は `ShelfPluginRegistry.effectivePadding`、ピッチは `effectiveSpacing`、ヒット判定・ドロップ・ゴースト着地は `ShelfView.slotVisualRect` を使う（生の設定値やピッチ位置を読むとプラグイン部材とずれる）。
 - **ジャケット面変形フック**: 3D 回転等の幾何変形は `transformJacket` ではなく `transformJacketSurface` に実装する。
+- **App Sandbox 下での `osascript` 子プロセス禁止**: `/usr/bin/osascript` 子プロセスから AppleEvent を送ると `-10004` (`errAEPrivilegeError`) で失敗する。Music / Spotify 制御は自プロセスの `NSAppleScript` を使う（停止・監視系は `NSRunningApplication` で起動確認してから実行）。
 
 ## リポジトリ構成
 

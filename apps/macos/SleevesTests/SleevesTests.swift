@@ -1238,3 +1238,133 @@ struct ShelfSettingsTests {
         #expect(backToFree.rows == 3)
     }
 }
+
+/// App Sandbox 下での AppleEvent 再生制御に関する再発防止テスト。
+/// 子プロセス `/usr/bin/osascript` 呼び出しの混入と entitlements の欠落を防ぐ。
+struct AppSandboxAppleEventsTests {
+
+    private static var macOSAppRootURL: URL {
+        URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent() // SleevesTests
+            .deletingLastPathComponent() // apps/macos
+    }
+
+    private static func stripComments(from source: String) -> [(lineNumber: Int, code: String)] {
+        var results: [(Int, String)] = []
+        var blockCommentDepth = 0
+        let lines = source.components(separatedBy: .newlines)
+
+        for (index, line) in lines.enumerated() {
+            let chars = Array(line)
+            var i = 0
+            var inString = false
+            var escaped = false
+            var code = ""
+
+            while i < chars.count {
+                let c = chars[i]
+                let next: Character? = (i + 1 < chars.count) ? chars[i + 1] : nil
+
+                if blockCommentDepth > 0 {
+                    if c == "/" && next == "*" {
+                        blockCommentDepth += 1
+                        i += 2
+                    } else if c == "*" && next == "/" {
+                        blockCommentDepth -= 1
+                        i += 2
+                    } else {
+                        i += 1
+                    }
+                    continue
+                }
+
+                if inString {
+                    code.append(c)
+                    if escaped {
+                        escaped = false
+                    } else if c == "\\" {
+                        escaped = true
+                    } else if c == "\"" {
+                        inString = false
+                    }
+                    i += 1
+                    continue
+                }
+
+                if c == "/" && next == "/" {
+                    break
+                } else if c == "/" && next == "*" {
+                    blockCommentDepth += 1
+                    i += 2
+                } else {
+                    if c == "\"" {
+                        inString = true
+                    }
+                    code.append(c)
+                    i += 1
+                }
+            }
+            results.append((index + 1, code))
+        }
+        return results
+    }
+
+    @Test func noOsascriptSubprocessInAppSources() throws {
+        let root = Self.macOSAppRootURL
+        let directories = [
+            root.appendingPathComponent("Shared", isDirectory: true),
+            root.appendingPathComponent("Sleeves", isDirectory: true),
+        ]
+
+        var swiftFiles: [URL] = []
+        for dir in directories {
+            guard let enumerator = FileManager.default.enumerator(
+                at: dir,
+                includingPropertiesForKeys: [.isRegularFileKey]
+            ) else {
+                Issue.record("Failed to enumerate \(dir.path)")
+                return
+            }
+            for case let fileURL as URL in enumerator where fileURL.pathExtension == "swift" {
+                swiftFiles.append(fileURL)
+            }
+        }
+
+        #expect(!swiftFiles.isEmpty)
+
+        var violations: [String] = []
+        for fileURL in swiftFiles {
+            let content = try String(contentsOf: fileURL, encoding: .utf8)
+            for (lineNumber, code) in Self.stripComments(from: content) {
+                if code.contains("\"/usr/bin/osascript\"") {
+                    let relativePath = fileURL.path.replacingOccurrences(of: root.path + "/", with: "")
+                    violations.append("\(relativePath):\(lineNumber)")
+                }
+            }
+        }
+
+        #expect(
+            violations.isEmpty,
+            "App Sandbox forbids /usr/bin/osascript subprocesses; use NSAppleScript instead. Found in: \(violations.joined(separator: ", "))"
+        )
+    }
+
+    @Test func sandboxEntitlementsIncludeAppleEventExceptions() throws {
+        let entitlementsURL = Self.macOSAppRootURL
+            .appendingPathComponent("Sleeves/Sleeves.entitlements")
+        let data = try Data(contentsOf: entitlementsURL)
+        let plistObject = try PropertyListSerialization.propertyList(
+            from: data,
+            options: [],
+            format: nil
+        )
+        let plist = try #require(plistObject as? [String: Any])
+
+        try #require((plist["com.apple.security.app-sandbox"] as? Bool) == true)
+        let exceptions = try #require(
+            plist["com.apple.security.temporary-exception.apple-events"] as? [String]
+        )
+        #expect(exceptions.contains("com.apple.Music"))
+        #expect(exceptions.contains("com.spotify.client"))
+    }
+}
