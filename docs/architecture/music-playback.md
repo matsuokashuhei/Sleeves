@@ -35,10 +35,12 @@
   - `MediaEntry.provider` (`appleMusic` / `spotify`、後方互換デコードでキー欠落・未知値は `appleMusic`) で分岐。
   - `MediaURLParser` は `open.spotify.com` の album/playlist (`intl-XX`・`?si=` 許容) と `spotify:<kind>:<id>` URI を受理する（ID は base62、track/artist 等は拒否）。
 - **再生・監視**:
+  - **App Sandbox 制約（`NSAppleScript` 自プロセス実行）**: App Sandbox 下では `/usr/bin/osascript` 子プロセスからの AppleEvent 送信が `-10004` (`errAEPrivilegeError`) で拒否されるため、Apple Music（停止・状態監視）および Spotify（再生・停止・状態監視）の AppleScript はすべて自プロセスの `NSAppleScript` を専用直列 `DispatchQueue` 上で実行する。
+  - **未起動アプリへの配慮**: 停止・状態監視経路は `NSRunningApplication.runningApplications(withBundleIdentifier:)`（`com.apple.Music` / `com.spotify.client`）で事前確認し、未起動なら AppleScript を実行せず即座に終了（監視は `(false, nil)`）する。`playSpotify(_:)` のみ未起動の Spotify を起動して再生する必要があるため起動ガードを付けない。
   - 再生: `tell application "Spotify" to play track "spotify:<kind>:<id>"`（アルバム・プレイリスト両対応）。
-  - 停止: AppleScript の `pause`（`is running` ガード付き）。
+  - 停止: AppleScript の `pause`（`NSRunningApplication` + `is running` ガード付き）。
   - 監視: `player state` + `album of current track` (`PlaybackEngine.spotifyNowPlayingInfo`)。プレイリストは AppleScript からコンテキストが取れないため `activeEntryID` 方式（アプリ内プレイリストと同様）。
-  - ポーリングは開いているシェルフに Spotify エントリがあるときだけ実行する（2 秒おきの不要な `osascript` spawn 防止、`ShelfManager.anyOpenShelfHasSpotify`）。
+  - ポーリングは開いているシェルフに Spotify エントリがあるときだけ実行する（2 秒おきの不要な AppleEvent 送信防止、`ShelfManager.anyOpenShelfHasSpotify`）。
 - **メタデータ取得 (`SpotifyCatalogClient`)**:
   - 認証不要。oEmbed (`https://open.spotify.com/oembed?url=<canonical>`) でタイトル + サムネイルを取得し、ページ HTML の `og:description` からアーティスト名を抽出する。
   - `og:description` は `" · "` (U+00B7) 区切り:

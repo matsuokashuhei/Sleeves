@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import os
 
@@ -61,6 +62,103 @@ enum PlaybackEngine {
         logger.notice("play() requested OK")
     }
 
+    private static let musicBundleID = "com.apple.Music"
+    private static let spotifyBundleID = "com.spotify.client"
+
+    /// `NSAppleScript` をメインスレッド外で直列実行する専用キュー。
+    /// App Sandbox 下では `/usr/bin/osascript` 子プロセスからの AppleEvent 送信が
+    /// `-10004` (`errAEPrivilegeError`) で拒否されるため、自プロセス内で実行する。
+    private static let appleScriptQueue = DispatchQueue(label: "com.cacheandbuffer.Sleeves.applescript")
+
+    /// ポーリング経路の同一エラー連打を防ぐための直前エラー番号記録
+    private static let lastPollErrorByKey = OSAllocatedUnfairLock<[String: Int]>(initialState: [:])
+
+    private static func isApplicationRunning(bundleIdentifier: String) -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: bundleIdentifier).isEmpty
+    }
+
+    private static func appleScriptErrorHint(for errorNumber: Int?) -> String {
+        switch errorNumber {
+        case -10004:
+            return "App Sandbox privilege error (errAEPrivilegeError)"
+        case -1743:
+            return "Automation permission denied (errAEEventNotPermitted)"
+        default:
+            return "AppleScript error"
+        }
+    }
+
+    private static func recordAppleScriptError(
+        pollKey: String?,
+        label: String,
+        errorNumber: Int?,
+        errorMessage: String
+    ) {
+        let codeValue = errorNumber ?? Int.min
+        if let pollKey {
+            let shouldLog = lastPollErrorByKey.withLock { state -> Bool in
+                if state[pollKey] == codeValue {
+                    return false
+                }
+                state[pollKey] = codeValue
+                return true
+            }
+            guard shouldLog else { return }
+        }
+        let codeText = errorNumber.map(String.init) ?? "unknown"
+        let hint = appleScriptErrorHint(for: errorNumber)
+        logger.error("AppleScript failed [\(label, privacy: .public)] \(hint, privacy: .public) code=\(codeText, privacy: .public) message=\(errorMessage, privacy: .public)")
+    }
+
+    private static func clearPollError(for pollKey: String?, label: String) {
+        guard let pollKey else { return }
+        let previous = lastPollErrorByKey.withLock { $0.removeValue(forKey: pollKey) }
+        if let previous {
+            let codeText = previous == Int.min ? "unknown" : String(previous)
+            logger.notice("AppleScript recovered [\(label, privacy: .public)] previousCode=\(codeText, privacy: .public)")
+        }
+    }
+
+    /// 自プロセス内で `NSAppleScript` を実行する。
+    /// `pollKey` を指定すると、同一エラー番号の連続ログ出力を抑制しつつ初回・変化時に必ず記録する。
+    @discardableResult
+    private static func runAppleScript(
+        _ source: String,
+        label: String,
+        pollKey: String? = nil
+    ) async throws -> String? {
+        try await withCheckedThrowingContinuation { continuation in
+            appleScriptQueue.async {
+                guard let appleScript = NSAppleScript(source: source) else {
+                    let message = "Failed to initialize NSAppleScript"
+                    Self.recordAppleScriptError(pollKey: pollKey, label: label, errorNumber: nil, errorMessage: message)
+                    continuation.resume(throwing: PlaybackError.failed("\(label): \(message)"))
+                    return
+                }
+                var errorInfo: NSDictionary?
+                let descriptor = appleScript.executeAndReturnError(&errorInfo)
+                if let errorInfo {
+                    let errorNumber = errorInfo[NSAppleScript.errorNumber] as? Int
+                    let errorMessage = (errorInfo[NSAppleScript.errorMessage] as? String)
+                        ?? (errorInfo[NSAppleScript.errorBriefMessage] as? String)
+                        ?? String(describing: errorInfo)
+                    Self.recordAppleScriptError(
+                        pollKey: pollKey,
+                        label: label,
+                        errorNumber: errorNumber,
+                        errorMessage: errorMessage
+                    )
+                    let codeText = errorNumber.map(String.init) ?? "unknown"
+                    let hint = Self.appleScriptErrorHint(for: errorNumber)
+                    continuation.resume(throwing: PlaybackError.failed("\(hint) (code \(codeText)): \(errorMessage)"))
+                    return
+                }
+                Self.clearPollError(for: pollKey, label: label)
+                continuation.resume(returning: descriptor.stringValue)
+            }
+        }
+    }
+
     /// 停止
     static func stop(_ entry: MediaEntry) async throws {
         logger.notice("stop() provider=\(entry.provider.rawValue, privacy: .public) kind=\(entry.kind.rawValue, privacy: .public)")
@@ -68,18 +166,26 @@ enum PlaybackEngine {
         case .appleMusic:
             switch entry.kind {
             case .album:
-                try await runTool("/usr/bin/osascript", ["-e", Self.stopMusicScript])
+                guard isApplicationRunning(bundleIdentifier: musicBundleID) else {
+                    logger.notice("stop(): Music.app is not running; skipping")
+                    return
+                }
+                try await runAppleScript(Self.stopMusicScript, label: "stopMusic")
             case .playlist:
                 PlaylistPlayer.stop()
             }
         case .spotify:
-            try await runTool("/usr/bin/osascript", ["-e", Self.stopSpotifyScript])
+            guard isApplicationRunning(bundleIdentifier: spotifyBundleID) else {
+                logger.notice("stop(): Spotify.app is not running; skipping")
+                return
+            }
+            try await runAppleScript(Self.stopSpotifyScript, label: "stopSpotify")
         }
     }
 
     /// `is running` ガード付きの停止スクリプト。
-    /// `tell application "Music"` 単体だと未起動のMusic.appを起動してしまうため、
-    /// `is running`(起動せずに起動状態だけ調べられる)で囲む。
+    /// `NSRunningApplication` で事前確認したうえで、直前の終了競合でも
+    /// 未起動のMusic.appを起動しないよう `is running` で囲む。
     private static let stopMusicScript = """
     if application "Music" is running then
         tell application "Music" to stop
@@ -88,7 +194,8 @@ enum PlaybackEngine {
 
     /// Musicアプリの再生を止める(二重再生の防止用)
     static func stopMusicApp() async {
-        _ = try? await runTool("/usr/bin/osascript", ["-e", Self.stopMusicScript])
+        guard isApplicationRunning(bundleIdentifier: musicBundleID) else { return }
+        _ = try? await runAppleScript(Self.stopMusicScript, label: "stopMusicApp")
     }
 
     /// `is running` ガード付きの停止スクリプト(stopMusicScriptと同じパターン。
@@ -101,15 +208,20 @@ enum PlaybackEngine {
 
     /// Spotifyの再生を止める(二重再生の防止用)。
     /// Apple Music側の再生開始時に呼ぶ。未インストール・未起動でも安全
-    /// (is runningガードで未起動は触らず、osascript失敗は握り潰す)
+    /// (NSRunningApplication で未起動を弾き、AppleScript 失敗はログ後に握り潰す)
     static func stopSpotifyApp() async {
-        _ = try? await runTool("/usr/bin/osascript", ["-e", Self.stopSpotifyScript])
+        guard isApplicationRunning(bundleIdentifier: spotifyBundleID) else { return }
+        _ = try? await runAppleScript(Self.stopSpotifyScript, label: "stopSpotifyApp")
     }
 
     /// Musicアプリの現在の再生状態 (isPlaying, 現在のアルバム名)。
-    /// Music.appが起動していなければ起動せず (false, nil) を返す
+    /// Music.appが起動していなければ AppleScript を実行せず (false, nil) を返す
     /// (PlaybackMonitor が2秒おきに呼ぶため、ガードがないとMusic.appを起動し続ける)。
     static func nowPlayingInfo() async -> (isPlaying: Bool, album: String?)? {
+        guard isApplicationRunning(bundleIdentifier: musicBundleID) else {
+            clearPollError(for: "musicNowPlaying", label: "nowPlayingInfo")
+            return (false, nil)
+        }
         let script = """
         if application "Music" is running then
             tell application "Music"
@@ -124,7 +236,7 @@ enum PlaybackEngine {
             return "stopped|"
         end if
         """
-        guard let out = try? await runTool("/usr/bin/osascript", ["-e", script], captureOutput: true) else {
+        guard let out = try? await runAppleScript(script, label: "nowPlayingInfo", pollKey: "musicNowPlaying") else {
             return nil
         }
         let parts = out.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "|")
@@ -133,10 +245,12 @@ enum PlaybackEngine {
     }
 
     /// Spotifyの現在の再生状態 (isPlaying, 現在のアルバム名)。
-    /// nowPlayingInfo()と同じくis runningガード付き —
-    /// Spotify.appが起動していなければ起動せず (false, nil) を返し、
-    /// 未インストールならosascript自体が失敗してnilを返す
+    /// Spotify.appが起動していなければ AppleScript を実行せず (false, nil) を返す。
     static func spotifyNowPlayingInfo() async -> (isPlaying: Bool, album: String?)? {
+        guard isApplicationRunning(bundleIdentifier: spotifyBundleID) else {
+            clearPollError(for: "spotifyNowPlaying", label: "spotifyNowPlayingInfo")
+            return (false, nil)
+        }
         let script = """
         if application "Spotify" is running then
             tell application "Spotify"
@@ -151,7 +265,7 @@ enum PlaybackEngine {
             return "stopped|"
         end if
         """
-        guard let out = try? await runTool("/usr/bin/osascript", ["-e", script], captureOutput: true) else {
+        guard let out = try? await runAppleScript(script, label: "spotifyNowPlayingInfo", pollKey: "spotifyNowPlaying") else {
             return nil
         }
         let parts = out.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "|")
@@ -221,15 +335,15 @@ enum PlaybackEngine {
     /// Spotify.appで `spotify:<kind>:<id>` のURIを再生する。
     /// アルバムもプレイリストも `play track` で再生できる(実機検証済み)。
     /// `tell application "Spotify"` は未起動なら起動する(再生には
-    /// 起動が必要なのでここではis runningガードを付けない)。
-    /// 未インストール・コマンド失敗はosascriptの非0終了→PlaybackError.failed
+    /// 起動が必要なのでここでは起動ガードを付けない)。
+    /// 未インストール・コマンド失敗は NSAppleScript のエラー→PlaybackError.failed
     private static func playSpotify(_ entry: MediaEntry) async throws {
         // 本アプリ内プレイヤーとMusicアプリが再生中なら先に止める
         // (二重再生の防止。playAlbum/PlaylistPlayer.playと対称)
         PlaylistPlayer.stop()
         await stopMusicApp()
         let script = "tell application \"Spotify\" to play track \"spotify:\(entry.kind.rawValue):\(entry.id)\""
-        try await runTool("/usr/bin/osascript", ["-e", script])
+        try await runAppleScript(script, label: "playSpotify")
     }
 
     /// 子プロセスが応答しなくなった場合の打ち切り時間(秒)
