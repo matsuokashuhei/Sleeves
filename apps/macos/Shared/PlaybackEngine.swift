@@ -214,63 +214,208 @@ enum PlaybackEngine {
         _ = try? await runAppleScript(Self.stopSpotifyScript, label: "stopSpotifyApp")
     }
 
-    /// Musicアプリの現在の再生状態 (isPlaying, 現在のアルバム名)。
-    /// Music.appが起動していなければ AppleScript を実行せず (false, nil) を返す
+    /// Musicアプリの再生/一時停止を切り替える
+    static func toggleMusicPlayPause() async {
+        guard isApplicationRunning(bundleIdentifier: musicBundleID) else {
+            logger.notice("toggleMusicPlayPause(): Music.app is not running; skipping")
+            return
+        }
+        logger.notice("toggleMusicPlayPause() start")
+        let script = """
+        if application "Music" is running then
+            tell application "Music" to playpause
+        end if
+        """
+        do {
+            try await runAppleScript(script, label: "toggleMusicPlayPause")
+            logger.notice("toggleMusicPlayPause() OK")
+        } catch {
+            logger.error("toggleMusicPlayPause() failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Musicアプリで次のトラックへ進む
+    static func nextMusicTrack() async {
+        guard isApplicationRunning(bundleIdentifier: musicBundleID) else {
+            logger.notice("nextMusicTrack(): Music.app is not running; skipping")
+            return
+        }
+        logger.notice("nextMusicTrack() start")
+        let script = """
+        if application "Music" is running then
+            tell application "Music" to next track
+        end if
+        """
+        do {
+            try await runAppleScript(script, label: "nextMusicTrack")
+            logger.notice("nextMusicTrack() OK")
+        } catch {
+            logger.error("nextMusicTrack() failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Musicアプリで前のトラックへ戻る
+    static func previousMusicTrack() async {
+        guard isApplicationRunning(bundleIdentifier: musicBundleID) else {
+            logger.notice("previousMusicTrack(): Music.app is not running; skipping")
+            return
+        }
+        logger.notice("previousMusicTrack() start")
+        let script = """
+        if application "Music" is running then
+            tell application "Music" to previous track
+        end if
+        """
+        do {
+            try await runAppleScript(script, label: "previousMusicTrack")
+            logger.notice("previousMusicTrack() OK")
+        } catch {
+            logger.error("previousMusicTrack() failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Spotifyの再生/一時停止を切り替える
+    static func toggleSpotifyPlayPause() async {
+        guard isApplicationRunning(bundleIdentifier: spotifyBundleID) else {
+            logger.notice("toggleSpotifyPlayPause(): Spotify.app is not running; skipping")
+            return
+        }
+        logger.notice("toggleSpotifyPlayPause() start")
+        let script = """
+        if application "Spotify" is running then
+            tell application "Spotify" to playpause
+        end if
+        """
+        do {
+            try await runAppleScript(script, label: "toggleSpotifyPlayPause")
+            logger.notice("toggleSpotifyPlayPause() OK")
+        } catch {
+            logger.error("toggleSpotifyPlayPause() failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Spotifyで次のトラックへ進む
+    static func nextSpotifyTrack() async {
+        guard isApplicationRunning(bundleIdentifier: spotifyBundleID) else {
+            logger.notice("nextSpotifyTrack(): Spotify.app is not running; skipping")
+            return
+        }
+        logger.notice("nextSpotifyTrack() start")
+        let script = """
+        if application "Spotify" is running then
+            tell application "Spotify" to next track
+        end if
+        """
+        do {
+            try await runAppleScript(script, label: "nextSpotifyTrack")
+            logger.notice("nextSpotifyTrack() OK")
+        } catch {
+            logger.error("nextSpotifyTrack() failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Spotifyで前のトラックへ戻る
+    static func previousSpotifyTrack() async {
+        guard isApplicationRunning(bundleIdentifier: spotifyBundleID) else {
+            logger.notice("previousSpotifyTrack(): Spotify.app is not running; skipping")
+            return
+        }
+        logger.notice("previousSpotifyTrack() start")
+        let script = """
+        if application "Spotify" is running then
+            tell application "Spotify" to previous track
+        end if
+        """
+        do {
+            try await runAppleScript(script, label: "previousSpotifyTrack")
+            logger.notice("previousSpotifyTrack() OK")
+        } catch {
+            logger.error("previousSpotifyTrack() failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Musicアプリの現在の再生状態とメタデータ。
+    /// Music.appが起動していなければ AppleScript を実行せず stopped 状態を返す
     /// (PlaybackMonitor が2秒おきに呼ぶため、ガードがないとMusic.appを起動し続ける)。
-    static func nowPlayingInfo() async -> (isPlaying: Bool, album: String?)? {
+    static func nowPlayingInfo() async -> ExternalNowPlayingInfo? {
         guard isApplicationRunning(bundleIdentifier: musicBundleID) else {
             clearPollError(for: "musicNowPlaying", label: "nowPlayingInfo")
-            return (false, nil)
+            return ExternalNowPlayingInfo(state: .stopped, album: nil, trackTitle: nil, artist: nil, artworkURL: nil)
         }
         let script = """
+        set sep to ASCII character 31
         if application "Music" is running then
             tell application "Music"
                 set s to player state as text
                 set a to ""
+                set t to ""
+                set ar to ""
                 try
-                    set a to album of current track
+                    set v to album of current track
+                    if v is not missing value then set a to v as text
                 end try
-                return s & "|" & a
+                try
+                    set v to name of current track
+                    if v is not missing value then set t to v as text
+                end try
+                try
+                    set v to artist of current track
+                    if v is not missing value then set ar to v as text
+                end try
+                return s & sep & a & sep & t & sep & ar
             end tell
         else
-            return "stopped|"
+            return "stopped" & sep & sep & sep
         end if
         """
         guard let out = try? await runAppleScript(script, label: "nowPlayingInfo", pollKey: "musicNowPlaying") else {
             return nil
         }
-        let parts = out.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "|")
-        guard parts.count >= 2 else { return nil }
-        return (parts[0] == "playing", parts[1].isEmpty ? nil : parts[1])
+        return ExternalNowPlayingInfo.parse(delimitedOutput: out, separator: ExternalNowPlayingInfo.unitSeparator)
     }
 
-    /// Spotifyの現在の再生状態 (isPlaying, 現在のアルバム名)。
-    /// Spotify.appが起動していなければ AppleScript を実行せず (false, nil) を返す。
-    static func spotifyNowPlayingInfo() async -> (isPlaying: Bool, album: String?)? {
+    /// Spotifyの現在の再生状態とメタデータ。
+    /// Spotify.appが起動していなければ AppleScript を実行せず stopped 状態を返す。
+    static func spotifyNowPlayingInfo() async -> ExternalNowPlayingInfo? {
         guard isApplicationRunning(bundleIdentifier: spotifyBundleID) else {
             clearPollError(for: "spotifyNowPlaying", label: "spotifyNowPlayingInfo")
-            return (false, nil)
+            return ExternalNowPlayingInfo(state: .stopped, album: nil, trackTitle: nil, artist: nil, artworkURL: nil)
         }
         let script = """
+        set sep to ASCII character 31
         if application "Spotify" is running then
             tell application "Spotify"
                 set s to player state as text
                 set a to ""
+                set t to ""
+                set ar to ""
+                set u to ""
                 try
-                    set a to album of current track
+                    set v to album of current track
+                    if v is not missing value then set a to v as text
                 end try
-                return s & "|" & a
+                try
+                    set v to name of current track
+                    if v is not missing value then set t to v as text
+                end try
+                try
+                    set v to artist of current track
+                    if v is not missing value then set ar to v as text
+                end try
+                try
+                    set v to artwork url of current track
+                    if v is not missing value then set u to v as text
+                end try
+                return s & sep & a & sep & t & sep & ar & sep & u
             end tell
         else
-            return "stopped|"
+            return "stopped" & sep & sep & sep & sep
         end if
         """
         guard let out = try? await runAppleScript(script, label: "spotifyNowPlayingInfo", pollKey: "spotifyNowPlaying") else {
             return nil
         }
-        let parts = out.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "|")
-        guard parts.count >= 2 else { return nil }
-        return (parts[0] == "playing", parts[1].isEmpty ? nil : parts[1])
+        return ExternalNowPlayingInfo.parse(delimitedOutput: out, separator: ExternalNowPlayingInfo.unitSeparator)
     }
 
     // MARK: - アルバム(Musicアプリ + ショートカット)

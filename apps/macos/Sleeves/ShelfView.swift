@@ -702,11 +702,18 @@ struct ShelfView: View {
         .overlay(alignment: .topTrailing) {
             shelfToolbar
         }
-        // X / Instagram 共有時の非モーダル案内トースト（下部中央・自動消滅）
+        // 下部オーバーレイ: 共有トーストと Now Playing ピル（上部クロームと連動して表示/非表示）。
+        // VStack にまとめて両者が同時に表示されても重ならないようにする
         .overlay(alignment: .bottom) {
-            if let shareToast {
-                ShareToastView(toast: shareToast)
-                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            VStack(spacing: 8) {
+                if let shareToast {
+                    ShareToastView(toast: shareToast)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
+                NowPlayingPillOverlay(store: store)
+                    .opacity(chrome.isVisible ? 1 : 0)
+                    .allowsHitTesting(chrome.isVisible)
+                    .animation(.easeInOut(duration: 0.15), value: chrome.isVisible)
             }
         }
         // 外部URLドラッグ専用の透明オーバーレイ(NSDraggingDestination)。
@@ -1051,7 +1058,7 @@ struct ShelfView: View {
         // GlassEffectContainerは使わない: 隣接して融合させたいガラスが
         // 離れた位置(左上と右上)にあり、片方はAppKitのNSGlassEffectViewで
         // レイヤーが別なので、まとめる意味がない
-        .glassEffect(.regular.tint(.black.opacity(0.45)).interactive(), in: Capsule())
+        .glassEffect(.regular.tint(.black.opacity(ChromeGlassStyle.tintOpacity)).interactive(), in: Capsule())
         .padding(.top, Self.toolbarTopInset)
         .padding(.trailing, Self.toolbarTrailingInset)
         .opacity(chrome.isVisible ? 1 : 0)
@@ -2866,7 +2873,7 @@ private struct AlbumSlotView: View {
                 let cell = store.settings.artworkSize.points
                 ZStack {
                     Circle()
-                        .fill(.black.opacity(0.55))
+                        .fill(.black.opacity(ChromeGlassStyle.tintOpacity))
                         .frame(width: cell * 0.45, height: cell * 0.45)
                     Image(systemName: monitor.isCurrent(entry) ? "stop.fill" : "play.fill")
                         .font(.system(size: cell * 0.18, weight: .bold))

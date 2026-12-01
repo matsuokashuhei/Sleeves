@@ -38,4 +38,49 @@ enum PlaylistPlayer {
         logger.notice("stop()")
         ApplicationMusicPlayer.shared.stop()
     }
+
+    static func pause() {
+        logger.notice("pause()")
+        ApplicationMusicPlayer.shared.pause()
+    }
+
+    static func resume() async throws {
+        logger.notice("resume() start")
+        do {
+            try await ApplicationMusicPlayer.shared.play()
+            logger.notice("resume() returned OK")
+        } catch {
+            logger.error("resume() failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    static func skipToNext() async throws {
+        logger.notice("skipToNext() start")
+        do {
+            try await ApplicationMusicPlayer.shared.skipToNextEntry()
+            logger.notice("skipToNext() returned OK")
+        } catch {
+            logger.error("skipToNext() failed: \(error.localizedDescription, privacy: .public)")
+            throw error
+        }
+    }
+
+    static func skipToPrevious() async throws {
+        let player = ApplicationMusicPlayer.shared
+        let elapsed = player.playbackTime
+        logger.notice("skipToPrevious() start playbackTime=\(elapsed, privacy: .public)")
+        if elapsed > 3 {
+            player.restartCurrentEntry()
+            logger.notice("skipToPrevious() restarted current entry")
+        } else {
+            do {
+                try await player.skipToPreviousEntry()
+                logger.notice("skipToPrevious() skipped to previous entry OK")
+            } catch {
+                logger.error("skipToPrevious() failed: \(error.localizedDescription, privacy: .public)")
+                throw error
+            }
+        }
+    }
 }

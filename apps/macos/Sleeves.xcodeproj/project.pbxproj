@@ -30,6 +30,7 @@
 		55799422F6251340D73AC78B /* RackShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86407140750ACB1C2D7B77D9 /* RackShelfPlugin.swift */; };
 		572915460A46C9CA9DEBA8B3 /* SunFadePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D61716AFDCBE9D7F67BCA23 /* SunFadePlugin.swift */; };
 		5A420E873AEBABBA2682661E /* RingWearPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16A4E3D03C23A31A2E74EC67 /* RingWearPlugin.swift */; };
+		5ED6B18AEE74FA1AFEDF17E8 /* InAppPlaybackModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1D81667AB1EF8C123108046 /* InAppPlaybackModel.swift */; };
 		6042B95FB6550EC9501498DC /* SleeveGlossPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9263D02CD4E12DD2CD132CD /* SleeveGlossPlugin.swift */; };
 		6189E5ADE16F4EA01A2AC4D8 /* ShowcaseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1244DE182653689F107D8C /* ShowcaseCatalog.swift */; };
 		6B4044DBC6FA6E472AF352B7 /* EdgeWearPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5A68BF0B3EFB56E7A67F01AC /* EdgeWearPlugin.swift */; };
@@ -38,6 +39,7 @@
 		6FBE45B914FD317B904F745B /* ShelfSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */; };
 		749DACE5D49DB33ED66025CF /* ShelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89450E30E25685549753D22E /* ShelfView.swift */; };
 		7D92F661ADBDAF268398EAC9 /* AppIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E90202CD008FCAD8D992A07 /* AppIconManager.swift */; };
+		80DC6C7A867B00EC4C3A72D8 /* InAppPlaybackModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1D81667AB1EF8C123108046 /* InAppPlaybackModel.swift */; };
 		84C197951D02632320A6551B /* AppIconImageProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */; };
 		853570E2DF2C1B7598C44B79 /* PlaylistPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74E8B7D55244864A35A382B1 /* PlaylistPlayer.swift */; };
 		89F6C7894E6035DF9E8087B6 /* PlaybackMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16BAD216837A72A5E7D86F25 /* PlaybackMonitor.swift */; };
@@ -56,6 +58,7 @@
 		CC3BBA667473DD165696E5EC /* ShareDestinationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B857A8A62CE4A619D4C8382 /* ShareDestinationTests.swift */; };
 		CF31AB839A9F454C2D70EC1B /* Sleeves Playback.shortcut in Resources */ = {isa = PBXBuildFile; fileRef = 28CD90CC9146332D9652C19A /* Sleeves Playback.shortcut */; };
 		D621FF72C61F733A2EC78B6F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C55C08BFCEF7D777250CF115 /* Assets.xcassets */; };
+		D91D27FB4B76F211A99BB382 /* NowPlayingPillView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B4A8D1B1AA55BFE7F943B8C /* NowPlayingPillView.swift */; };
 		DBE67BF58F811E2080728CF3 /* ShortcutInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D69F2681A2A30997B8BC05D /* ShortcutInstaller.swift */; };
 		DDABF234814C3FDE69E7A83E /* SpotifyCatalogClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A325F4CB2533AF599532FA7 /* SpotifyCatalogClient.swift */; };
 		E2212A64E8471BBC35455810 /* ShowcaseMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */; };
@@ -86,6 +89,7 @@
 		53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfSettings.swift; sourceTree = "<group>"; };
 		56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconImageProcessor.swift; sourceTree = "<group>"; };
 		5A68BF0B3EFB56E7A67F01AC /* EdgeWearPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeWearPlugin.swift; sourceTree = "<group>"; };
+		5B4A8D1B1AA55BFE7F943B8C /* NowPlayingPillView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingPillView.swift; sourceTree = "<group>"; };
 		5B857A8A62CE4A619D4C8382 /* ShareDestinationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareDestinationTests.swift; sourceTree = "<group>"; };
 		5D26DB40A353E93D6B01093A /* SleevesTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SleevesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5D4914D625D7F67121B2CB66 /* Fraunces-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fraunces-SemiBold.ttf"; sourceTree = "<group>"; };
@@ -117,6 +121,7 @@
 		C9EAADDE08E532A0604AC4A9 /* LeanDepthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeanDepthPlugin.swift; sourceTree = "<group>"; };
 		E046FD682D441B27CEA64253 /* DeleteConfirmationDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteConfirmationDialog.swift; sourceTree = "<group>"; };
 		EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShowcaseMode.swift; sourceTree = "<group>"; };
+		F1D81667AB1EF8C123108046 /* InAppPlaybackModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPlaybackModel.swift; sourceTree = "<group>"; };
 		FC4471CBB5F71E05376E8143 /* StoreShelfPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StoreShelfPlugin.swift; sourceTree = "<group>"; };
 		FF41B33FA65823328513F71D /* MediaCatalogClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaCatalogClient.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -147,6 +152,7 @@
 			isa = PBXGroup;
 			children = (
 				56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */,
+				F1D81667AB1EF8C123108046 /* InAppPlaybackModel.swift */,
 				FF41B33FA65823328513F71D /* MediaCatalogClient.swift */,
 				3539282E2D00D87494F193BB /* MediaEntry.swift */,
 				479DDC8C2F2E386F64AEF5EE /* OnboardingModel.swift */,
@@ -227,6 +233,7 @@
 				E046FD682D441B27CEA64253 /* DeleteConfirmationDialog.swift */,
 				6AD8663D9E76266BD870B58D /* InfoPlist.xcstrings */,
 				4C79D0C8B123222CEDDB7821 /* Localizable.xcstrings */,
+				5B4A8D1B1AA55BFE7F943B8C /* NowPlayingPillView.swift */,
 				A9ACA205F2F8F1B7AC42319B /* OnboardingView.swift */,
 				16BAD216837A72A5E7D86F25 /* PlaybackMonitor.swift */,
 				9D083D74A069253F8439FEA6 /* SettingsView.swift */,
@@ -355,6 +362,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				84C197951D02632320A6551B /* AppIconImageProcessor.swift in Sources */,
+				80DC6C7A867B00EC4C3A72D8 /* InAppPlaybackModel.swift in Sources */,
 				F98A001F6F823EA07106B9E0 /* MediaEntry.swift in Sources */,
 				3B6B8F6C2C4AAEF2F96C35E5 /* OnboardingModel.swift in Sources */,
 				CC38EAB7D761246F761F7A3D /* OnboardingTests.swift in Sources */,
@@ -378,10 +386,12 @@
 				7D92F661ADBDAF268398EAC9 /* AppIconManager.swift in Sources */,
 				14527F5BC1CD30D73FAA278E /* DeleteConfirmationDialog.swift in Sources */,
 				6B4044DBC6FA6E472AF352B7 /* EdgeWearPlugin.swift in Sources */,
+				5ED6B18AEE74FA1AFEDF17E8 /* InAppPlaybackModel.swift in Sources */,
 				36AA3D27CC42CA0475A7F5D4 /* LeanDepthPlugin.swift in Sources */,
 				2FE54E5E5B93AEC32E7418BF /* LedgeShelfPlugin.swift in Sources */,
 				6C94F3F0277E666C2582AFCB /* MediaCatalogClient.swift in Sources */,
 				99A76442DD95C19F3CBBA632 /* MediaEntry.swift in Sources */,
+				D91D27FB4B76F211A99BB382 /* NowPlayingPillView.swift in Sources */,
 				3C987C873150E4CADB4A85AD /* OnboardingModel.swift in Sources */,
 				1C8AACBCA67D9C45FF1E5F13 /* OnboardingView.swift in Sources */,
 				2E8C389857C1556F4D6D052F /* PlaybackEngine.swift in Sources */,
@@ -515,7 +525,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = CY4LJR5KMM;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -582,7 +592,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_STYLE = Automatic;
 				COPY_PHASE_STRIP = NO;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = CY4LJR5KMM;
 				ENABLE_NS_ASSERTIONS = NO;

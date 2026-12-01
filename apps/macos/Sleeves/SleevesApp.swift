@@ -138,13 +138,15 @@ struct SleevesApp: App {
         case .appleMusic:
             switch entry.kind {
             case .album:
-                return await PlaybackEngine.nowPlayingInfo()
+                guard let info = await PlaybackEngine.nowPlayingInfo() else { return nil }
+                return (info.isPlaying, info.album)
             case .playlist:
                 let playing = ApplicationMusicPlayer.shared.state.playbackStatus == .playing
                 return (playing, entry.title)
             }
         case .spotify:
-            return await PlaybackEngine.spotifyNowPlayingInfo()
+            guard let info = await PlaybackEngine.spotifyNowPlayingInfo() else { return nil }
+            return (info.isPlaying, info.album)
         }
     }
 
