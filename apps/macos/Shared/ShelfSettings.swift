@@ -40,6 +40,8 @@ struct ShelfSettings: Codable, Equatable {
         /// 箱型キュービックキャビネット(各スロットが木箱の開口に
         /// なるレコードラック。RackShelfPlugin)
         case rack
+        /// 黒スチール製の有孔ボード+背面ネオンライト(PegboardShelfPlugin)
+        case pegboard
 
         var id: String { rawValue }
 
@@ -49,6 +51,7 @@ struct ShelfSettings: Codable, Equatable {
             case .store: return "Store Shelf"
             case .ledge: return "Wood Ledges"
             case .rack: return "Record Rack"
+            case .pegboard: return "Pegboard"
             }
         }
     }
