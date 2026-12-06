@@ -1297,6 +1297,32 @@ struct ShelfSettingsTests {
         }
     }
 
+    @Test func pegboardBoardColorRoundTripsThroughJSON() throws {
+        for boardColor in ["black", "white"] {
+            let original = ShelfSettings(
+                columns: 3,
+                rows: 2,
+                artworkSize: .l,
+                shelfStyle: .pegboard,
+                plugins: [
+                    "pegboard-shelf": PluginState(
+                        enabled: true,
+                        values: [
+                            "board-color": .string(boardColor),
+                            "neon-color": .string("cyber-gradient"),
+                            "neon-brightness": .number(0.88),
+                            "glow-spread": .number(0.70),
+                        ]
+                    )
+                ]
+            )
+            let data = try JSONEncoder().encode(original)
+            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+            #expect(decoded == original)
+            #expect(decoded.plugins["pegboard-shelf"]?.values["board-color"] == .string(boardColor))
+        }
+    }
+
     @Test func pluginChoiceGradientIconEquatability() {
         typealias Icon = PluginParameterSpec.Options.Choice.Icon
         let cyberA = Icon.gradient([

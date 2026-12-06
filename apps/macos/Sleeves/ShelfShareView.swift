@@ -198,8 +198,9 @@ struct ShelfShareView: View {
                     transparentRegions: transparentRegions
                 )
                 let isWallActive = resolvedShelf.contains { $0.plugin is WallPlugin }
+                let isPegboardActive = resolvedShelf.contains { $0.plugin is PegboardShelfPlugin }
                 let isDarkBackground = (isWallActive && WallPlugin.wall(in: settings).isDark)
-                    || resolvedShelf.contains { $0.plugin is PegboardShelfPlugin }
+                    || (isPegboardActive && PegboardShelfPlugin.isDarkBackground(in: settings))
                 // Webサイトのブランドカラー準拠: 暗い壁は --ink-inverse (#F7F2E9)、それ以外は --ink-primary (#231D18)
                 let textColor = isDarkBackground
                     ? Color(red: 0xF7 / 255.0, green: 0xF2 / 255.0, blue: 0xE9 / 255.0)

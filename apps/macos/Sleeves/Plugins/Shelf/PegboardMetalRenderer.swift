@@ -4,7 +4,7 @@
 //
 //  ペグボードプラグイン用の Apple Metal リニアHDR 4パスコンピュートパイプライン。
 //  - Pass 1 (pegboardWallDimKernel): 壁面減光＋ボード浮き影マスク (.multiply 用)
-//  - Pass 2 (pegboardSceneHDRKernel): C²滑らかな壁面ネオン散乱 + マット黒スチール板 +
+//  - Pass 2 (pegboardSceneHDRKernel): C²滑らかな壁面ネオン散乱 + マット黒/白スチール板 +
 //            O(1) 穿孔穴SDF + 取付スロット + リニアHDR発光 + ブルーム種
 //  - Pass 3 (bloomDownsampleKernel / bloomUpsampleKernel): 5-mip Jim Jimenez 光学ブルーム
 //  - Pass 4 (pegboardCompositeKernel): AgX Punchy Filmic Neon トーンマップ +
@@ -41,7 +41,7 @@ private struct MetalNeonParams {
     var brightness: Float          // offset 112, size 4 (0..1)
     var spread: Float              // offset 116, size 4 (0..1)
     var wallIsDark: Float          // offset 120, size 4 (0 or 1)
-    var _pad0: Float = 0           // offset 124, size 4 (explicit tail padding -> 128B)
+    var boardIsWhite: Float        // offset 124, size 4 (0 or 1 -> 128B)
 }
 
 /// Pass 3 ブルーム用ユニフォーム (16バイト、8バイト整列)。
@@ -83,7 +83,7 @@ struct MetalNeonParams {
     float brightness;
     float spread;
     float wallIsDark;
-    float _pad0;
+    float boardIsWhite;
 };
 
 struct BloomParams {
@@ -332,28 +332,52 @@ kernel void pegboardSceneHDRKernel(
         }
     }
 
-    // B. Jet-Black Matte Powder-Coated Steel Pegboard + Razor-Sharp Backlit Holes
+    // B. Matte Powder-Coated Steel Pegboard (Black / White) + Razor-Sharp Backlit Holes
     float boardMask = 1.0 - smoothstep(-px * 0.7, px * 0.7, dBoard);
     float3 boardHDR = float3(0.0);
     float3 holeBloomHDR = float3(0.0);
 
     if (boardMask > 0.001) {
-        // 1. Matte powder-coated black steel
+        // 1. Matte powder-coated board surface
         float2 uvBoard = (pt - u.boardMin) / max(u.boardSize, float2(1.0));
-        float microGrain = (hash21(floor(pt * u.scale)) - 0.5) * 0.0012;
-        float powderCloud = (fbm3(pt * 0.06) - 0.5) * 0.0009;
-        float satin = 0.0014 * (1.0 - uvBoard.y)
-            + 0.0012 * exp(-pow((uvBoard.x * 0.72 + uvBoard.y * 0.58 - 0.45) / 0.26, 2.0));
-        float3 steelBase = float3(0.0020, 0.0022, 0.0032) + float3(satin + microGrain + powderCloud);
-        steelBase = max(steelBase, float3(0.0010));
-
         float edgeDist = max(0.0, -dBoard);
-        float outerFresnel = exp(-edgeDist / 1.15);
         float topCatch = (pt.y < u.boardMin.y + 1.8) ? smoothstep(1.8, 0.0, pt.y - u.boardMin.y) : 0.0;
-        steelBase += float3(0.007, 0.008, 0.011) * topCatch;
-        steelBase += neonRGB * (u.brightness * 0.36 * outerFresnel);
 
-        boardHDR = steelBase;
+        if (u.boardIsWhite < 0.5) {
+            // Jet-black matte powder-coated steel (unchanged)
+            float microGrain = (hash21(floor(pt * u.scale)) - 0.5) * 0.0012;
+            float powderCloud = (fbm3(pt * 0.06) - 0.5) * 0.0009;
+            float satin = 0.0014 * (1.0 - uvBoard.y)
+                + 0.0012 * exp(-pow((uvBoard.x * 0.72 + uvBoard.y * 0.58 - 0.45) / 0.26, 2.0));
+            float3 steelBase = float3(0.0020, 0.0022, 0.0032) + float3(satin + microGrain + powderCloud);
+            steelBase = max(steelBase, float3(0.0010));
+
+            float outerFresnel = exp(-edgeDist / 1.15);
+            steelBase += float3(0.007, 0.008, 0.011) * topCatch;
+            steelBase += neonRGB * (u.brightness * 0.36 * outerFresnel);
+
+            boardHDR = steelBase;
+        } else {
+            // Matte powder-coated white architectural pegboard (IKEA SKADIS-style)
+            float dimFactor = mix(1.85, 1.18, smoothstep(0.0, 0.45, u.brightness));
+            float2 centered = uvBoard - float2(0.5, 0.42);
+            float dome = 1.0 + 0.12 * (1.0 - uvBoard.y) - 0.14 * dot(centered, centered);
+            float satinDiag = (uvBoard.x * 0.72 + uvBoard.y * 0.58 - 0.45) / 0.28;
+            float satin = 0.05 * exp(-(satinDiag * satinDiag));
+            float microGrain = (hash21(floor(pt * u.scale)) - 0.5) * 0.050;
+            float powderCloud = (fbm3(pt * 0.06) - 0.5) * 0.030;
+            float3 whiteBase = float3(1.00, 0.995, 0.985) * (dimFactor * dome + satin)
+                + float3(microGrain + powderCloud);
+            whiteBase = max(whiteBase, float3(0.08));
+
+            float outerFresnel = exp(-edgeDist / 1.4);
+            float outerBounce = exp(-edgeDist / (20.0 + 16.0 * u.spread));
+            whiteBase += float3(0.24) * topCatch * mix(1.0, 0.45, u.brightness);
+            whiteBase += neonRGB * (u.brightness * 0.85 * outerFresnel);
+            whiteBase += neonRGB * (u.brightness * 0.24 * outerBounce);
+
+            boardHDR = whiteBase;
+        }
 
         // 2. O(1) Perforated Circular Hole Grid SDF (guarded against 0-hole boards)
         float dHole = 1e6;
@@ -378,33 +402,78 @@ kernel void pegboardSceneHDRKernel(
             float apertureMask = 1.0 - smoothstep(-px * 0.6, px * 0.6, dAperture);
             float rimBevel = exp(-pow(max(0.0, dAperture) / 0.75, 2.0)) * (1.0 - apertureMask);
 
-            if (u.brightness <= 0.001) {
-                float2 local = pt - holeCenter;
-                float bottomRim = isSlot
-                    ? (0.35 * rimBevel)
-                    : (smoothstep(0.0, max(u.holeRadius * 0.8, 0.1), local.y) * rimBevel);
-                boardHDR += float3(0.018, 0.020, 0.026) * bottomRim;
-                boardHDR = mix(boardHDR, float3(0.0005, 0.0006, 0.0009), apertureMask);
+            if (u.boardIsWhite < 0.5) {
+                if (u.brightness <= 0.001) {
+                    float2 local = pt - holeCenter;
+                    float bottomRim = isSlot
+                        ? (0.35 * rimBevel)
+                        : (smoothstep(0.0, max(u.holeRadius * 0.8, 0.1), local.y) * rimBevel);
+                    boardHDR += float3(0.018, 0.020, 0.026) * bottomRim;
+                    boardHDR = mix(boardHDR, float3(0.0005, 0.0006, 0.0009), apertureMask);
+                } else {
+                    float2 samplePt = isSlot ? pt : holeCenter;
+                    float3 holeNeon = sampleNeonColor(samplePt, u);
+                    float wallField = backlitWallRadiance(samplePt, u);
+                    float holeJitter = isSlot
+                        ? 0.95
+                        : (0.88 + 0.22 * hash21(float2(float(col) * 1.37 + 3.1, float(row) * 2.19 + 7.7)));
+
+                    float radialNorm = isSlot ? 0.30 : clamp(length(pt - holeCenter) / max(u.holeRadius, 0.1), 0.0, 1.0);
+                    float bevelFalloff = 1.0 - 0.62 * pow(radialNorm, 2.8);
+
+                    float baseLum = pow(u.brightness, 1.05) * wallField * holeJitter;
+                    float holeRadiance = baseLum * 14.5 * bevelFalloff * (isSlot ? 0.62 : 1.0);
+                    float3 holeHDR = holeNeon * holeRadiance;
+
+                    boardHDR += holeNeon * (baseLum * 0.55 * rimBevel);
+                    boardHDR = mix(boardHDR, holeHDR, apertureMask);
+
+                    float bloomGain = 0.18 + 0.14 * u.spread;
+                    holeBloomHDR = holeHDR * (apertureMask * bloomGain);
+                }
             } else {
-                float2 samplePt = isSlot ? pt : holeCenter;
-                float3 holeNeon = sampleNeonColor(samplePt, u);
-                float wallField = backlitWallRadiance(samplePt, u);
-                float holeJitter = isSlot
-                    ? 0.95
-                    : (0.88 + 0.22 * hash21(float2(float(col) * 1.37 + 3.1, float(row) * 2.19 + 7.7)));
+                if (u.brightness <= 0.001) {
+                    float2 local = pt - holeCenter;
+                    float bottomRim = isSlot
+                        ? (0.35 * rimBevel)
+                        : (smoothstep(0.0, max(u.holeRadius * 0.8, 0.1), local.y) * rimBevel);
+                    boardHDR += float3(0.32, 0.33, 0.36) * bottomRim;
 
-                float radialNorm = isSlot ? 0.30 : clamp(length(pt - holeCenter) / max(u.holeRadius, 0.1), 0.0, 1.0);
-                float bevelFalloff = 1.0 - 0.62 * pow(radialNorm, 2.8);
+                    float3 cavityColor = float3(0.032, 0.035, 0.042);
+                    if (!isSlot) {
+                        float topShadow = smoothstep(0.0, max(u.holeRadius * 0.85, 0.1), -local.y);
+                        cavityColor *= mix(1.0, 0.42, topShadow);
+                    } else {
+                        cavityColor *= 0.80;
+                    }
+                    boardHDR = mix(boardHDR, cavityColor, apertureMask);
+                } else {
+                    float2 samplePt = isSlot ? pt : holeCenter;
+                    float3 holeNeon = sampleNeonColor(samplePt, u);
+                    float wallField = backlitWallRadiance(samplePt, u);
+                    float holeJitter = isSlot
+                        ? 0.95
+                        : (0.88 + 0.22 * hash21(float2(float(col) * 1.37 + 3.1, float(row) * 2.19 + 7.7)));
 
-                float baseLum = pow(u.brightness, 1.05) * wallField * holeJitter;
-                float holeRadiance = baseLum * 14.5 * bevelFalloff * (isSlot ? 0.62 : 1.0);
-                float3 holeHDR = holeNeon * holeRadiance;
+                    float radialNorm = isSlot ? 0.30 : clamp(length(pt - holeCenter) / max(u.holeRadius, 0.1), 0.0, 1.0);
+                    float wallOcclusion = isSlot ? 0.88 : (1.0 - 0.55 * smoothstep(0.68, 1.0, radialNorm));
+                    float bevelFalloff = mix(0.32, 1.0, pow(max(1e-5, 1.0 - radialNorm), 1.35));
 
-                boardHDR += holeNeon * (baseLum * 0.55 * rimBevel);
-                boardHDR = mix(boardHDR, holeHDR, apertureMask);
+                    float baseLum = pow(u.brightness, 1.05) * wallField * holeJitter;
+                    float holeRadiance = baseLum * 7.8 * bevelFalloff * wallOcclusion * (isSlot ? 0.72 : 1.0);
+                    float3 holeHDR = holeNeon * holeRadiance;
 
-                float bloomGain = 0.18 + 0.14 * u.spread;
-                holeBloomHDR = holeHDR * (apertureMask * bloomGain);
+                    float2 local = pt - holeCenter;
+                    float topCutShadow = isSlot
+                        ? 0.12
+                        : (0.24 * smoothstep(-0.2, 0.9, -local.y / max(u.holeRadius, 0.1)));
+                    boardHDR *= (1.0 - topCutShadow * rimBevel);
+                    boardHDR += holeNeon * (baseLum * 0.95 * rimBevel);
+                    boardHDR = mix(boardHDR, holeHDR, apertureMask);
+
+                    float bloomGain = 0.16 + 0.12 * u.spread;
+                    holeBloomHDR = holeHDR * (apertureMask * bloomGain);
+                }
             }
         }
     }
@@ -507,7 +576,7 @@ kernel void pegboardCompositeKernel(
     float3 wallTone = clamp(wallMapped + dither * wallDitherMask, 0.0, 1.0);
     wallNeonOut.write(half4(half3(wallTone), 1.0h), gid);
 
-    // 2. Jet-black matte steel pegboard + blazing HDR holes + crisp tight optical diffraction bloom
+    // 2. Matte black/white steel pegboard + blazing HDR holes + crisp tight optical diffraction bloom
     half4 boardSample = boardHDRTex.read(gid);
     float alpha = float(boardSample.a);
     float3 boardLinear = float3(boardSample.rgb) + bloomHDR;
@@ -548,6 +617,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let brightness: Double
         let spread: Double
         let wallIsDark: Bool
+        let boardIsWhite: Bool
     }
 
     struct RenderedLayers: @unchecked Sendable {
@@ -588,6 +658,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let brightnessQ: Int
         let spreadQ: Int
         let wallIsDark: Bool
+        let boardIsWhite: Bool
     }
 
     private let pipeline: Pipeline?
@@ -706,7 +777,8 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             neon3B: Int((request.neonRGB3.z * 1000).rounded()),
             brightnessQ: Int((request.brightness * 1000).rounded()),
             spreadQ: Int((request.spread * 1000).rounded()),
-            wallIsDark: request.wallIsDark
+            wallIsDark: request.wallIsDark,
+            boardIsWhite: request.boardIsWhite
         )
 
         lock.lock()
@@ -738,7 +810,8 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             neonRGB3: SIMD4<Float>(request.neonRGB3.x, request.neonRGB3.y, request.neonRGB3.z, 0),
             brightness: Float(request.brightness),
             spread: Float(request.spread),
-            wallIsDark: request.wallIsDark ? 1.0 : 0.0
+            wallIsDark: request.wallIsDark ? 1.0 : 0.0,
+            boardIsWhite: request.boardIsWhite ? 1.0 : 0.0
         )
 
         guard let layers = executeGPU(
@@ -770,10 +843,11 @@ final class PegboardMetalRenderer: @unchecked Sendable {
 
         let msStr = String(format: "%.2f", elapsedMs)
         let scaleStr = String(format: "%.2f", effectiveScale)
+        let boardLabel = request.boardIsWhite ? "white" : "black"
         if isFirst {
-            Self.logger.notice("pegboard Metal first render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) timeMs=\(msStr, privacy: .public)")
+            Self.logger.notice("pegboard Metal first render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) timeMs=\(msStr, privacy: .public)")
         } else {
-            Self.logger.debug("pegboard Metal render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) timeMs=\(msStr, privacy: .public)")
+            Self.logger.debug("pegboard Metal render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) timeMs=\(msStr, privacy: .public)")
         }
 
         return layers

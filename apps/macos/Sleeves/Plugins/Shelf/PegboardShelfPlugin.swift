@@ -39,6 +39,8 @@ struct PegboardShelfPlugin: ShelfPlugin {
     /// パラメータID。PluginState.valuesの永続化キーになるので
     /// 一度決めたら変更しない(変えると保存済みの値が効かなくなる)
     private enum Param {
+        /// ボード本体カラー(ブラック / ホワイト)。選択肢idの文字列で永続化
+        static let boardColor = "board-color"
         /// ネオンカラー。選択肢idの文字列で永続化
         static let neonColor = "neon-color"
         /// ネオン輝度(0-1)。0で消灯状態
@@ -49,6 +51,31 @@ struct PegboardShelfPlugin: ShelfPlugin {
         static let holeSize = "hole-size"
         /// フック前唇のジャケット下端への重なり量(pt。0-8、0で非表示)
         static let hookLip = "hook-lip"
+    }
+
+    /// ボード本体の塗装カラー。rawValueはsettings.jsonの永続化値なので
+    /// 一度決めたら変更しない
+    enum BoardColor: String, CaseIterable, PluginOption {
+        case black = "black"
+        case white = "white"
+
+        /// 表示ラベル(Localizable.xcstringsのキー)
+        var label: String {
+            switch self {
+            case .black: return "Black"
+            case .white: return "White"
+            }
+        }
+
+        /// 設定メニューの丸色見本
+        var icon: PluginParameterSpec.Options.Choice.Icon? {
+            switch self {
+            case .black:
+                return .color(red: 0.10, green: 0.11, blue: 0.14)
+            case .white:
+                return .color(red: 0.94, green: 0.94, blue: 0.96)
+            }
+        }
     }
 
     /// 背面ネオンのカラーパレット。rawValueはsettings.jsonの永続化値なので
@@ -296,11 +323,25 @@ struct PegboardShelfPlugin: ShelfPlugin {
     }
 
     /// デフォルト値
+    private static let defaultBoardColor = BoardColor.black
     private static let defaultNeonColor = NeonColor.electricBlue
     static let defaultNeonBrightness: Double = 0.88
     static let defaultGlowSpread: Double = 0.70
     static let defaultHoleSize: Double = 6.5
     static let defaultHookLip: Double = 5
+
+    /// 共有スナップショット(ShelfShareView)の透かし文字色切替用。
+    /// ネオン点灯中(brightness > 0.05)または黒ボード選択時は暗背景扱いとし、
+    /// 白ボードかつ消灯時のみ明背景扱いにして白地に暗い文字を出す
+    static func isDarkBackground(in settings: ShelfSettings) -> Bool {
+        let values = settings.plugins["pegboard-shelf"]?.values ?? [:]
+        let brightness = min(
+            1,
+            max(0, values[Param.neonBrightness]?.number ?? Self.defaultNeonBrightness))
+        let rawColor = values[Param.boardColor]?.string ?? Self.defaultBoardColor.rawValue
+        let boardColor = BoardColor(rawValue: rawColor) ?? Self.defaultBoardColor
+        return brightness > 0.05 || boardColor == .black
+    }
 
     /// 外周余白の固定加算量(pt)。スライダー変更でウィンドウサイズを動かさないため固定
     private static let fixedPaddingInset: CGFloat = 44
@@ -322,6 +363,12 @@ struct PegboardShelfPlugin: ShelfPlugin {
 
     var parameterSpecs: [PluginParameterSpec] {
         [
+            .options(.init(
+                id: Param.boardColor,
+                label: "Board Color",
+                choices: BoardColor.allCases.map { .init($0) },
+                defaultValue: Self.defaultBoardColor.rawValue
+            )),
             .options(.init(
                 id: Param.neonColor,
                 label: "Neon Color",
@@ -405,12 +452,14 @@ struct PegboardShelfPlugin: ShelfPlugin {
     // MARK: - (e) グリッド背面(Metal 4パスHDR壁減光＋ネオン散乱＋黒スチール有孔ボード)
 
     func shelfBackdrop(context: ShelfStructureContext) -> AnyView? {
+        let boardColor = resolvedBoardColor(values: context.values)
         let neon = resolvedNeonColor(values: context.values)
         let brightness = resolvedNeonBrightness(values: context.values)
         let spread = resolvedGlowSpread(values: context.values)
         let holeSize = resolvedHoleSize(values: context.values)
         let hookLip = resolvedHookLip(values: context.values)
         logAppliedOnce(
+            boardColor: boardColor,
             neon: neon,
             brightness: brightness,
             spread: spread,
@@ -422,6 +471,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
         return AnyView(
             PegboardBackdropView(
                 context: context,
+                boardColor: boardColor,
                 neon: neon,
                 brightness: brightness,
                 spread: spread,
@@ -433,12 +483,13 @@ struct PegboardShelfPlugin: ShelfPlugin {
         )
     }
 
-    // MARK: - (f) グリッド前面(マット黒粉体塗装スチール製Jフック)
+    // MARK: - (f) グリッド前面(粉体塗装スチール製Jフック)
 
     func shelfOverlay(context: ShelfStructureContext) -> AnyView? {
         let lip = resolvedHookLip(values: context.values)
         guard lip > 0 else { return nil }
 
+        let boardColor = resolvedBoardColor(values: context.values)
         let neon = resolvedNeonColor(values: context.values)
         let brightness = resolvedNeonBrightness(values: context.values)
         let cell = context.cellSize
@@ -479,6 +530,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
                             bottomY: bottomY,
                             lip: lip,
                             stemLength: stemLength,
+                            boardColor: boardColor,
                             localNeon: leftNeon,
                             brightness: brightness)
                         paintJHook(
@@ -487,6 +539,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
                             bottomY: bottomY,
                             lip: lip,
                             stemLength: stemLength,
+                            boardColor: boardColor,
                             localNeon: rightNeon,
                             brightness: brightness)
                     }
@@ -500,8 +553,8 @@ struct PegboardShelfPlugin: ShelfPlugin {
 
     // MARK: - オーバーレイ描画ヘルパー(Jフック)
 
-    /// 洗練されたマット黒粉体塗装スチール製Jフック1本を描く。
-    /// 影 → 細身スチール軸 → マット黒スチール前唇 → 上端ハイライト →
+    /// 粉体塗装スチール製Jフック1本を描く(ブラック / ホワイト)。
+    /// 影 → 細身スチール軸 → 前唇 → 上端ハイライト →
     /// 点灯時の局所ゾーンネオン下縁反射の順で重ねる
     private func paintJHook(
         _ gc: GraphicsContext,
@@ -509,6 +562,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
         bottomY: CGFloat,
         lip: CGFloat,
         stemLength: CGFloat,
+        boardColor: BoardColor,
         localNeon: Color,
         brightness: Double
     ) {
@@ -521,67 +575,149 @@ struct PegboardShelfPlugin: ShelfPlugin {
             width: lipWidth,
             height: lip + cradleBelow)
 
-        // 1. 控えめな接地影
-        if stemLength > 0 {
-            let stemRect = CGRect(
-                x: centerX - stemWidth / 2,
-                y: bottomY,
-                width: stemWidth,
-                height: stemLength)
+        switch boardColor {
+        case .black:
+            // 1. 控えめな接地影
+            if stemLength > 0 {
+                let stemRect = CGRect(
+                    x: centerX - stemWidth / 2,
+                    y: bottomY,
+                    width: stemWidth,
+                    height: stemLength)
+                gc.fill(
+                    Path(roundedRect: stemRect.offsetBy(dx: 0.8, dy: 1.2), cornerRadius: 1.2),
+                    with: .color(.black.opacity(0.60)))
+            }
             gc.fill(
-                Path(roundedRect: stemRect.offsetBy(dx: 0.8, dy: 1.2), cornerRadius: 1.2),
-                with: .color(.black.opacity(0.60)))
-        }
-        gc.fill(
-            Path(roundedRect: lipRect.offsetBy(dx: 0.8, dy: 1.2), cornerRadius: 1.5),
-            with: .color(.black.opacity(0.55)))
+                Path(roundedRect: lipRect.offsetBy(dx: 0.8, dy: 1.2), cornerRadius: 1.5),
+                with: .color(.black.opacity(0.55)))
 
-        // 2. セル下端から下へ伸びる細いマット黒スチール軸
-        if stemLength > 0 {
-            let stemRect = CGRect(
-                x: centerX - stemWidth / 2,
-                y: bottomY,
-                width: stemWidth,
-                height: stemLength)
+            // 2. セル下端から下へ伸びる細いマット黒スチール軸
+            if stemLength > 0 {
+                let stemRect = CGRect(
+                    x: centerX - stemWidth / 2,
+                    y: bottomY,
+                    width: stemWidth,
+                    height: stemLength)
+                gc.fill(
+                    Path(roundedRect: stemRect, cornerRadius: 1.2),
+                    with: .color(Color(red: 0.06, green: 0.065, blue: 0.085)))
+            }
+
+            // 3. ジャケット下端へlip分重なるマット黒スチール前唇
+            let lipPath = Path(roundedRect: lipRect, cornerRadius: 1.4)
             gc.fill(
-                Path(roundedRect: stemRect, cornerRadius: 1.2),
-                with: .color(Color(red: 0.06, green: 0.065, blue: 0.085)))
-        }
+                lipPath,
+                with: .linearGradient(
+                    Gradient(colors: [
+                        Color(red: 0.14, green: 0.15, blue: 0.19),
+                        Color(red: 0.05, green: 0.055, blue: 0.075),
+                    ]),
+                    startPoint: CGPoint(x: lipRect.midX, y: lipRect.minY),
+                    endPoint: CGPoint(x: lipRect.midX, y: lipRect.maxY)))
 
-        // 3. ジャケット下端へlip分重なるマット黒スチール前唇
-        let lipPath = Path(roundedRect: lipRect, cornerRadius: 1.4)
-        gc.fill(
-            lipPath,
-            with: .linearGradient(
-                Gradient(colors: [
-                    Color(red: 0.14, green: 0.15, blue: 0.19),
-                    Color(red: 0.05, green: 0.055, blue: 0.075),
-                ]),
-                startPoint: CGPoint(x: lipRect.midX, y: lipRect.minY),
-                endPoint: CGPoint(x: lipRect.midX, y: lipRect.maxY)))
-
-        // 4. 上端折り返しのシャープな金属ハイライト
-        gc.fill(
-            Path(CGRect(
-                x: lipRect.minX + 0.8,
-                y: lipRect.minY + 0.3,
-                width: lipRect.width - 1.6,
-                height: 0.9)),
-            with: .color(.white.opacity(0.22)))
-
-        // 5. 点灯時の局所ゾーンネオン下縁反射
-        if brightness > 0 {
+            // 4. 上端折り返しのシャープな金属ハイライト
             gc.fill(
                 Path(CGRect(
                     x: lipRect.minX + 0.8,
-                    y: lipRect.maxY - 1.0,
+                    y: lipRect.minY + 0.3,
                     width: lipRect.width - 1.6,
                     height: 0.9)),
-                with: .color(localNeon.opacity(0.40 * brightness)))
+                with: .color(.white.opacity(0.22)))
+
+            // 5. 点灯時の局所ゾーンネオン下縁反射
+            if brightness > 0 {
+                gc.fill(
+                    Path(CGRect(
+                        x: lipRect.minX + 0.8,
+                        y: lipRect.maxY - 1.0,
+                        width: lipRect.width - 1.6,
+                        height: 0.9)),
+                    with: .color(localNeon.opacity(0.40 * brightness)))
+            }
+
+        case .white:
+            let dimShift = 0.08 * brightness
+            let coolShift = 0.015 * brightness
+            let outlineColor = Color(red: 0.45, green: 0.48, blue: 0.55).opacity(0.45)
+            let stemColor = Color(
+                red: max(0, 0xDC / 255.0 - dimShift - coolShift),
+                green: max(0, 0xDF / 255.0 - dimShift - coolShift * 0.5),
+                blue: max(0, 0xE6 / 255.0 - dimShift * 0.85))
+            let lipTopColor = Color(
+                red: max(0, 0xEC / 255.0 - dimShift - coolShift),
+                green: max(0, 0xEE / 255.0 - dimShift - coolShift * 0.5),
+                blue: max(0, 0xF2 / 255.0 - dimShift * 0.85))
+            let lipBottomColor = Color(
+                red: max(0, 0xCF / 255.0 - dimShift - coolShift),
+                green: max(0, 0xD4 / 255.0 - dimShift - coolShift * 0.5),
+                blue: max(0, 0xDE / 255.0 - dimShift * 0.85))
+
+            // 1. 柔らかなダークドロップシャドウ
+            if stemLength > 0 {
+                let stemRect = CGRect(
+                    x: centerX - stemWidth / 2,
+                    y: bottomY,
+                    width: stemWidth,
+                    height: stemLength)
+                gc.fill(
+                    Path(roundedRect: stemRect.offsetBy(dx: 0.8, dy: 1.2), cornerRadius: 1.2),
+                    with: .color(.black.opacity(0.35)))
+            }
+            gc.fill(
+                Path(roundedRect: lipRect.offsetBy(dx: 0.8, dy: 1.2), cornerRadius: 1.5),
+                with: .color(.black.opacity(0.32)))
+
+            // 2. セル下端から下へ伸びるマット白粉体塗装スチール軸
+            if stemLength > 0 {
+                let stemRect = CGRect(
+                    x: centerX - stemWidth / 2,
+                    y: bottomY,
+                    width: stemWidth,
+                    height: stemLength)
+                let stemPath = Path(roundedRect: stemRect, cornerRadius: 1.2)
+                gc.fill(stemPath, with: .color(stemColor))
+                gc.stroke(stemPath, with: .color(outlineColor), lineWidth: 0.5)
+            }
+
+            // 3. ジャケット下端へlip分重なるマット白前唇 (#ECEEF2 -> #CFD4DE、点灯時は微かに柔らかくクール寄り) + クールグレー縁取り
+            let lipPath = Path(roundedRect: lipRect, cornerRadius: 1.4)
+            gc.fill(
+                lipPath,
+                with: .linearGradient(
+                    Gradient(colors: [lipTopColor, lipBottomColor]),
+                    startPoint: CGPoint(x: lipRect.midX, y: lipRect.minY),
+                    endPoint: CGPoint(x: lipRect.midX, y: lipRect.maxY)))
+            gc.stroke(lipPath, with: .color(outlineColor), lineWidth: 0.6)
+
+            // 4. 上端折り返しのシャープな白スペキュラライン
+            gc.fill(
+                Path(CGRect(
+                    x: lipRect.minX + 0.8,
+                    y: lipRect.minY + 0.35,
+                    width: lipRect.width - 1.6,
+                    height: 0.9)),
+                with: .color(.white.opacity(0.85 - 0.15 * brightness)))
+
+            // 5. 点灯時の局所ゾーンネオン下縁反射
+            if brightness > 0 {
+                gc.fill(
+                    Path(CGRect(
+                        x: lipRect.minX + 0.8,
+                        y: lipRect.maxY - 1.0,
+                        width: lipRect.width - 1.6,
+                        height: 0.9)),
+                    with: .color(localNeon.opacity(0.45 * brightness)))
+            }
         }
     }
 
     // MARK: - パラメータ解決
+
+    private func resolvedBoardColor(values: [String: PluginParameterValue]) -> BoardColor {
+        let raw = values[Param.boardColor]?.string ?? Self.defaultBoardColor.rawValue
+        return BoardColor(rawValue: raw) ?? Self.defaultBoardColor
+    }
 
     private func resolvedNeonColor(values: [String: PluginParameterValue]) -> NeonColor {
         let raw = values[Param.neonColor]?.string ?? Self.defaultNeonColor.rawValue
@@ -609,6 +745,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
     ///  有効/無効とパラメータ確定のログはSettingsView側が出す)
     private static var didLogApplied = false
     private func logAppliedOnce(
+        boardColor: BoardColor,
         neon: NeonColor,
         brightness: Double,
         spread: Double,
@@ -619,7 +756,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
     ) {
         guard !Self.didLogApplied else { return }
         Self.didLogApplied = true
-        Self.logger.notice("pegboard-shelf applied: neon=\(neon.rawValue, privacy: .public) brightness=\(brightness, privacy: .public) spread=\(spread, privacy: .public) holeSize=\(holeSize, privacy: .public) hookLip=\(hookLip, privacy: .public) grid=\(columns, privacy: .public)x\(rows, privacy: .public)")
+        Self.logger.notice("pegboard-shelf applied: board=\(boardColor.rawValue, privacy: .public) neon=\(neon.rawValue, privacy: .public) brightness=\(brightness, privacy: .public) spread=\(spread, privacy: .public) holeSize=\(holeSize, privacy: .public) hookLip=\(hookLip, privacy: .public) grid=\(columns, privacy: .public)x\(rows, privacy: .public)")
     }
 }
 
@@ -633,6 +770,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
 private struct PegboardBackdropView: View {
 
     let context: ShelfStructureContext
+    let boardColor: PegboardShelfPlugin.BoardColor
     let neon: PegboardShelfPlugin.NeonColor
     let brightness: Double
     let spread: Double
@@ -660,7 +798,8 @@ private struct PegboardBackdropView: View {
             neonRGB3: zones.2,
             brightness: brightness,
             spread: spread,
-            wallIsDark: wallIsDark
+            wallIsDark: wallIsDark,
+            boardIsWhite: boardColor == .white
         )
 
         ZStack {
@@ -685,13 +824,20 @@ private struct PegboardBackdropView: View {
     @ViewBuilder
     private func fallbackBackdrop(geo: PegboardShelfPlugin.PegboardGeometry) -> some View {
         let localNeon = neon.sampledVividColor(normalizedX: 0.5, normalizedY: 0.5)
+        let boardFill: Color = if boardColor == .white {
+            brightness > 0.001
+                ? Color(red: 0.83, green: 0.84, blue: 0.87)
+                : Color(red: 0.92, green: 0.92, blue: 0.91)
+        } else {
+            Color(red: 0.05, green: 0.055, blue: 0.07)
+        }
         ZStack {
             if brightness > 0.001 {
                 Color.black
                     .opacity(0.62 * brightness)
             }
             RoundedRectangle(cornerRadius: PegboardShelfPlugin.boardCornerRadius)
-                .fill(Color(red: 0.05, green: 0.055, blue: 0.07))
+                .fill(boardFill)
                 .overlay {
                     if brightness > 0.001 {
                         RoundedRectangle(cornerRadius: PegboardShelfPlugin.boardCornerRadius)
