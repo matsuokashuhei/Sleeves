@@ -573,8 +573,8 @@ struct ShelfView: View {
         let notchRegions: [CGRect] = clamped
             ? [] : ShelfPluginRegistry.transparentRegions(
                 resolved: resolvedShelf)
-        // 構造プラグインが壁・アンビエントライト・ガラス背景の抑止を
-        // 要求しているか(例: PegboardのTransparent背景)
+        // 有効プラグインが壁・アンビエントライト・ガラス背景の抑止を
+        // 要求しているか(例: WallのNone選択時、Pegboardスタイル時)
         let suppressWall = ShelfPluginRegistry.suppressesWallBackdrop(
             resolved: resolvedShelf)
 
@@ -720,7 +720,7 @@ struct ShelfView: View {
                 NowPlayingPillOverlay(store: store)
                     .opacity(chrome.isVisible ? 1 : 0)
                     .allowsHitTesting(chrome.isVisible)
-                    .animation(.easeInOut(duration: 0.15), value: chrome.isVisible)
+                    .animation(.easeInOut(duration: ChromeGlassStyle.fadeDuration), value: chrome.isVisible)
             }
         }
         // 外部URLドラッグ専用の透明オーバーレイ(NSDraggingDestination)。
@@ -786,15 +786,29 @@ struct ShelfView: View {
         .onChange(of: topDragHeight) { oldValue, newValue in
             Self.logger.notice("top drag strip height changed: \(oldValue, privacy: .public)->\(newValue, privacy: .public) (topPadding=\(topPadding, privacy: .public) shelf=\(self.shelfID, privacy: .public))")
         }
+        .onChange(of: suppressWall) { oldValue, newValue in
+            Self.logger.notice("wall backdrop suppression changed: \(oldValue, privacy: .public)->\(newValue, privacy: .public) (shelf=\(self.shelfID, privacy: .public))")
+        }
         .background {
             // ignoresSafeAreaでタイトルバー帯の下までガラスを伸ばす。
             // ガラス(NSVisualEffectView)も同じ切り欠きでクリップ
             // しないと、抜いた領域が曇りガラスとして残って透けない。
-            // suppressWall時はガラスを省き、代わりに透明ヒットテスト面を敷いて
-            // 空きスロット・余白のクリックとホバーを受け止める
+            // suppressWall時は透明ヒットテスト面を常駐させて空きスロット・
+            // 余白のクリックとホバーを受け止めつつ、クローム表示中
+            // (chrome.isVisible)だけ背面に薄いリキッドグラスを重ねる
             if suppressWall {
-                TransparentHitBackgroundView()
+                ZStack {
+                    TransparentHitBackgroundView()
+                        .ignoresSafeArea()
+                    GlassBackgroundView(
+                        style: .clear,
+                        activeAlpha: ChromeGlassStyle.activeBackdropOpacity,
+                        isVisible: chrome.isVisible,
+                        ignoresHitTesting: true
+                    )
                     .ignoresSafeArea()
+                    .clipShape(WindowNotchShape(regions: notchRegions))
+                }
             } else {
                 GlassBackgroundView()
                     .ignoresSafeArea()
@@ -1078,7 +1092,7 @@ struct ShelfView: View {
         .padding(.trailing, Self.toolbarTrailingInset)
         .opacity(chrome.isVisible ? 1 : 0)
         .allowsHitTesting(chrome.isVisible)
-        .animation(.easeInOut(duration: 0.15), value: chrome.isVisible)
+        .animation(.easeInOut(duration: ChromeGlassStyle.fadeDuration), value: chrome.isVisible)
     }
 
     /// 共有ボタン。現在のシェルフの見た目をShelfShareView+ImageRendererで

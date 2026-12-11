@@ -241,7 +241,7 @@ protocol ShelfPlugin {
     /// ユーザーが設定画面のトグルで無効化できるか。
     /// false=常に有効。トグル行を出さず、resolve/resolveShelfでも
     /// settingsのenabledフラグを無視して常に解決する
-    /// (壁のように「無し」が選択肢に無い構造プラグイン向け。
+    /// (壁のようにON/OFFをパラメータ選択肢(None等)側で制御するプラグイン向け。
     ///  過去にenabled=falseで保存された値も無効化しない)
     var canDisable: Bool { get }
 
@@ -366,10 +366,20 @@ protocol ShelfPlugin {
 
     /// 壁バックドロップ(WallPlugin / AmbientLightPlugin)および
     /// ウィンドウのガラス背景(GlassBackgroundView)を抑止し、
-    /// ボード周囲をデスクトップ透過にするかどうかを宣言するフック(既定false)。
-    /// trueを返すと ShelfView / ShelfShareView が WallPlugin・
-    /// AmbientLightPlugin・GlassBackgroundView をスキップする
+    /// 背景をデスクトップ透過にするかどうかを宣言するフック(既定false)。
+    /// WallPlugin の None 選択時や Pegboard スタイル時などに true を返すと、
+    /// ShelfView / ShelfShareView が WallPlugin・AmbientLightPlugin・
+    /// GlassBackgroundView をスキップする
     func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool
+
+    /// 設定画面で指定パラメータの操作UIを有効にするか(既定true)。
+    /// values はこのプラグインの spec 解決済み値マップ。
+    /// プラグイン自体は有効でも他パラメータの選択状態により意味を持たない
+    /// パラメータ(例: Wall=None 時の経年スライダー群)を無効化するために使う
+    func isParameterEnabled(
+        _ paramID: String,
+        values: [String: PluginParameterValue]
+    ) -> Bool
 }
 
 extension ShelfPlugin {
@@ -398,6 +408,10 @@ extension ShelfPlugin {
     ) -> CGSize { .zero }
     func shelfTransparentRegions(context: ShelfStructureContext) -> [CGRect] { [] }
     func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool { false }
+    func isParameterEnabled(
+        _ paramID: String,
+        values: [String: PluginParameterValue]
+    ) -> Bool { true }
 }
 
 /// 有効化済みプラグインと解決済みコンテキストのペア

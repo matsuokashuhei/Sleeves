@@ -6,32 +6,109 @@
 //
 
 import AppKit
+import QuartzCore
 import SwiftUI
 import os
 
 /// 上部コントロール（信号ボタン背面・右上ツールバー）・下部 Now Playing ピル・
-/// アルバムホバーの再生/停止サークルボタンで共有する黒ティント不透明度。
-/// ここを1箇所変えるだけで4つの濃さが同時に揃う。
+/// アルバムホバーの再生/停止サークルボタンおよび透明背景アクティブ時の背面ガラスで
+/// 共有する Liquid Glass スタイル定数。
 enum ChromeGlassStyle {
     static let tintOpacity: Double = 0.45
+    /// 透明背景（`suppressWall == true`）かつクローム表示中に背面へ敷く薄い Liquid Glass の不透明度
+    static let activeBackdropOpacity: CGFloat = 0.65
+    /// クローム（ツールバー / Now Playing ピル / 背面ガラス）のフェード時間
+    static let fadeDuration: TimeInterval = 0.15
 }
 
 /// ウィンドウ全面に敷くリキッドグラス背景。
 /// macOS 26のNSGlassEffectViewを使い、背面(デスクトップ)を透過して見せる。
+/// `isVisible` の変化時は `ChromeGlassStyle.fadeDuration` でフェードし、
+/// 非表示完了後に `isHidden = true` にして完全透明化する。
 struct GlassBackgroundView: NSViewRepresentable {
 
-    func makeNSView(context: Context) -> NSGlassEffectView {
-        let view = NSGlassEffectView()
-        view.style = .regular
+    private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "UI")
+
+    var style: NSGlassEffectView.Style = .regular
+    var activeAlpha: CGFloat = 1.0
+    var isVisible: Bool = true
+    var ignoresHitTesting: Bool = false
+
+    final class BackingView: NSGlassEffectView {
+        var ignoresHitTesting: Bool = false
+        var targetVisible: Bool = true
+        var targetAlpha: CGFloat = 1.0
+        var animationGeneration: Int = 0
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            ignoresHitTesting ? nil : super.hitTest(point)
+        }
+    }
+
+    func makeNSView(context: Context) -> BackingView {
+        let view = BackingView()
+        view.wantsLayer = true
+        view.style = style
         // ウィンドウ全幅に敷くので角丸は0(ウィンドウ側の角丸でクリップされる)
         view.cornerRadius = 0
+        view.ignoresHitTesting = ignoresHitTesting
+        view.targetVisible = isVisible
+        view.targetAlpha = activeAlpha
+        view.alphaValue = isVisible ? activeAlpha : 0
+        view.isHidden = !isVisible
         return view
     }
 
-    func updateNSView(_ nsView: NSGlassEffectView, context: Context) {}
+    func updateNSView(_ nsView: BackingView, context: Context) {
+        if nsView.style != style {
+            nsView.style = style
+        }
+        if nsView.ignoresHitTesting != ignoresHitTesting {
+            nsView.ignoresHitTesting = ignoresHitTesting
+        }
+        guard nsView.targetVisible != isVisible else {
+            if nsView.targetAlpha != activeAlpha {
+                nsView.targetAlpha = activeAlpha
+                if isVisible {
+                    nsView.alphaValue = activeAlpha
+                }
+            }
+            return
+        }
+
+        nsView.targetVisible = isVisible
+        nsView.targetAlpha = activeAlpha
+        nsView.animationGeneration &+= 1
+        let gen = nsView.animationGeneration
+        let destinationAlpha: CGFloat = isVisible ? activeAlpha : 0
+
+        if isVisible {
+            nsView.isHidden = false
+        }
+
+        NSAnimationContext.runAnimationGroup({ context in
+            context.duration = ChromeGlassStyle.fadeDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            context.allowsImplicitAnimation = true
+            nsView.animator().alphaValue = destinationAlpha
+        }, completionHandler: { [weak nsView] in
+            guard let nsView,
+                  gen == nsView.animationGeneration,
+                  !nsView.targetVisible else { return }
+            nsView.isHidden = true
+        })
+
+        let styleName: String
+        switch style {
+        case .clear: styleName = "clear"
+        case .regular: styleName = "regular"
+        @unknown default: styleName = "unknown(\(style.rawValue))"
+        }
+        Self.logger.notice("active backdrop glass visibility changed: \(isVisible, privacy: .public) (style=\(styleName, privacy: .public) alpha=\(activeAlpha, privacy: .public) windowNumber=\(nsView.window?.windowNumber ?? 0, privacy: .public))")
+    }
 }
 
-/// `suppressWall == true`（Pegboard の Transparent 背景など）時に
+/// `suppressWall == true`（Wall の None 選択時や Pegboard スタイル時）に
 /// `GlassBackgroundView` の代わりとして敷く透明なヒットテスト面。
 /// 見た目は完全透明のまま、空きスロットや余白のクリック・ホバーを受け止める。
 struct TransparentHitBackgroundView: NSViewRepresentable {
@@ -301,7 +378,7 @@ struct WindowConfigurator: NSViewRepresentable {
             window.hasShadow = false
             logger.notice("glass window configured: transparent + hidden title + fullSizeContentView + no separator")
         }
-        // suppressWall 時（Pegboard Transparent 背景など）は極薄アルファで
+        // suppressWall 時（Wall の None 選択時や Pegboard スタイル時）は極薄アルファで
         // WindowServer にクリック・mouseMoved を配信させ、非抑止時は .clear のまま
         // にして RackShelfPlugin の切り欠き透過を維持する
         let desiredBackgroundColor: NSColor = captureTransparentHits ? transparentHitBackgroundColor : .clear

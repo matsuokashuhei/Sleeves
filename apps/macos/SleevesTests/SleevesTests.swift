@@ -1374,6 +1374,43 @@ struct ShelfSettingsTests {
         #expect(cyberA != sunset)
         #expect(cyberA != solid)
     }
+
+    @Test func wallNoneRoundTripsThroughJSON() throws {
+        let original = ShelfSettings(
+            columns: 3,
+            rows: 2,
+            artworkSize: .l,
+            shelfStyle: .store,
+            plugins: [
+                "wall": PluginState(
+                    enabled: true,
+                    values: [
+                        "wall": .string("none"),
+                        "aging-sepia": .number(0.26),
+                        "aging-stains": .number(0.39),
+                        "aging-fade-marks": .number(0.28),
+                    ]
+                )
+            ]
+        )
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+        #expect(decoded == original)
+        #expect(decoded.plugins["wall"]?.enabled == true)
+        #expect(decoded.plugins["wall"]?.values["wall"] == .string("none"))
+    }
+
+    @Test func pluginChoiceTransparentIconEquatability() {
+        typealias Icon = PluginParameterSpec.Options.Choice.Icon
+        let transparentA = Icon.transparent
+        let transparentB = Icon.transparent
+        let solid = Icon.color(red: 0.5, green: 0.5, blue: 0.5)
+        let texture = Icon.texture("concrete")
+
+        #expect(transparentA == transparentB)
+        #expect(transparentA != solid)
+        #expect(transparentA != texture)
+    }
 }
 
 /// App Sandbox 下での AppleEvent 再生制御に関する再発防止テスト。
