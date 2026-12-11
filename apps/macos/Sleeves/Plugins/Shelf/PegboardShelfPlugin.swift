@@ -1040,7 +1040,7 @@ private struct PegboardAdaptiveHooksOverlayView: View {
 /// .compositingGroup() や .drawingGroup() を付けないことで、
 /// Wallモードでは .multiply / .screen が親ZStackのWallPluginに対して直接ブレンドされる
 /// (ライブShelfViewとShelfShareViewのImageRendererの両方で同一合成を維持)。
-/// TimelineView と再生・タップ購読をこのリーフビュー内へ閉じ込め、
+/// TimelineView と再生購読をこのリーフビュー内へ閉じ込め、
 /// ShelfView / AlbumSlotView の再評価を一切起こさない。
 private struct PegboardBackdropView: View {
 
@@ -1057,26 +1057,17 @@ private struct PegboardBackdropView: View {
 
     @Environment(\.displayScale) private var displayScale
     @ObservedObject private var neonTracker = NowPlayingNeonTracker.shared
-    @ObservedObject private var interactionBus = PegboardInteractionBus.shared
 
     /// ImageRenderer (ShelfShareView) は .onAppear を発火しないため、
     /// 未出現状態では常に intensity=1.0 / colorPhase=0.0 の鮮明な静的フレームを描く。
     @State private var hasAppeared = false
     @State private var ignitionStart: Date? = nil
     @State private var wasLit: Bool = false
-    /// タップ波紋終了後に TimelineView を自動停止させるための再評価トリガ
-    @State private var pulseCleanupTick: Int = 0
 
     var body: some View {
         let canvasSize = PegboardShelfPlugin.PegboardGeometry.canvasSize(context: context)
         let geo = PegboardShelfPlugin.PegboardGeometry(context: context, canvasSize: canvasSize)
         let now = Date()
-        let _ = pulseCleanupTick
-        let hasActivePulse: Bool = if let pulse = interactionBus.latestPulse {
-            now.timeIntervalSince(pulse.timestamp) < 0.75
-        } else {
-            false
-        }
         let hasActiveIgnition: Bool = if let start = ignitionStart {
             now.timeIntervalSince(start) < 0.70
         } else {
@@ -1085,8 +1076,8 @@ private struct PegboardBackdropView: View {
         let isTimelinePaused = !hasAppeared
             || neonTracker.isAppHidden
             || brightness <= 0.001
-            || (motion == .staticLight && !hasActivePulse && !hasActiveIgnition)
-        let tickInterval: TimeInterval = (motion == .flow && !hasActivePulse && !hasActiveIgnition)
+            || (motion == .staticLight && !hasActiveIgnition)
+        let tickInterval: TimeInterval = (motion == .flow && !hasActiveIgnition)
             ? (1.0 / 8.0)
             : (1.0 / 30.0)
 
@@ -1118,12 +1109,6 @@ private struct PegboardBackdropView: View {
             try? await Task.sleep(for: .milliseconds(720))
             guard !Task.isCancelled else { return }
             ignitionStart = nil
-        }
-        .task(id: interactionBus.latestPulse?.id) {
-            guard interactionBus.latestPulse != nil else { return }
-            try? await Task.sleep(for: .milliseconds(780))
-            guard !Task.isCancelled else { return }
-            pulseCleanupTick &+= 1
         }
     }
 
@@ -1187,23 +1172,6 @@ private struct PegboardBackdropView: View {
                 }
             } else {
                 fallbackBackdrop(geo: geo, activeZones: activeZones, neonIntensity: neonIntensity)
-            }
-
-            if hasAppeared,
-               brightness > 0.001,
-               let pulse = interactionBus.latestPulse,
-               pulse.columns == context.gridColumns,
-               pulse.rows == context.gridRows {
-                let age = date.timeIntervalSince(pulse.timestamp)
-                if age >= 0.0 && age < 0.70 {
-                    tapRippleOverlay(
-                        pulse: pulse,
-                        age: age,
-                        geo: geo,
-                        activeZones: activeZones,
-                        neonIntensity: neonIntensity
-                    )
-                }
             }
         }
     }
@@ -1275,63 +1243,6 @@ private struct PegboardBackdropView: View {
             transparentWall: background == .transparent,
             colorPhase: colorPhase
         )
-    }
-
-    /// アルバムタップ時にスロット背面からボード全体へ拡がるネオン衝撃波リング。
-    @ViewBuilder
-    private func tapRippleOverlay(
-        pulse: PegboardInteractionBus.TapPulse,
-        age: Double,
-        geo: PegboardShelfPlugin.PegboardGeometry,
-        activeZones: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>),
-        neonIntensity: Double
-    ) -> some View {
-        let cols = max(1, context.gridColumns)
-        let col = pulse.slotIndex % cols
-        let row = pulse.slotIndex / cols
-        if col >= 0, col < context.gridColumns, row >= 0, row < context.gridRows {
-            let cell = context.cellSize
-            let cx = context.edgePadding + CGFloat(col) * (cell + context.columnSpacing) + cell * 0.5
-            let cy = context.topPadding + CGFloat(row) * (cell + context.rowSpacing) + cell * 0.5
-            let normX = (cx - geo.boardRect.minX) / max(1, geo.boardRect.width)
-            let normY = (cy - geo.boardRect.minY) / max(1, geo.boardRect.height)
-            let rippleColor = neon.sampledVividColor(
-                normalizedX: normX,
-                normalizedY: normY,
-                adaptiveZones: neon == .nowPlaying ? activeZones : nil)
-
-            let progress = min(1.0, max(0.0, age / 0.70))
-            let eased = 1.0 - pow(1.0 - progress, 2.4)
-            let ringRadius = cell * (0.35 + 1.10 * CGFloat(eased))
-            let attack = min(1.0, age / 0.04)
-            let fade = attack * pow(max(0.0, 1.0 - progress), 1.8) * brightness * max(0.35, neonIntensity)
-
-            Canvas { gc, _ in
-                let boardPath = Path(
-                    roundedRect: geo.boardRect,
-                    cornerRadius: PegboardShelfPlugin.boardCornerRadius)
-                gc.clip(to: boardPath)
-                let gradient = Gradient(stops: [
-                    .init(color: .clear, location: 0.0),
-                    .init(color: .clear, location: 0.46),
-                    .init(color: rippleColor.opacity(0.45 * fade), location: 0.70),
-                    .init(color: rippleColor.opacity(0.82 * fade), location: 0.82),
-                    .init(color: rippleColor.opacity(0.28 * fade), location: 0.92),
-                    .init(color: .clear, location: 1.0),
-                ])
-                gc.fill(
-                    boardPath,
-                    with: .radialGradient(
-                        gradient,
-                        center: CGPoint(x: cx, y: cy),
-                        startRadius: 0,
-                        endRadius: max(1, ringRadius)
-                    )
-                )
-            }
-            .blendMode(background == .transparent ? .normal : .screen)
-            .allowsHitTesting(false)
-        }
     }
 
     /// Metalが利用できない環境向けの最小SwiftUIフォールバック

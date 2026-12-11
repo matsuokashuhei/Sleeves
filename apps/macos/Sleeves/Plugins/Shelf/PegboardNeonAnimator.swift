@@ -2,12 +2,10 @@
 //  PegboardNeonAnimator.swift
 //  Sleeves
 //
-//  ペグボード背面ネオンの「Living Neon」アニメーション・Ambilightパレット抽出・
-//  タップ波紋インタラクションを担うモジュール。
+//  ペグボード背面ネオンの「Living Neon」アニメーション・Ambilightパレット抽出を担うモジュール。
 //  - PegboardNeonWave: Flicker / Breathe / 点灯イグニッション / Flow の決定論的波形関数
 //  - ArtworkNeonPaletteExtractor: ジャケット画像(24×24 RGBA8)から AgX 向け3ゾーンリニアHDR色抽出
 //  - NowPlayingNeonTracker: PlaybackMonitor / アプリ非表示を監視し、再生中アートワーク色と再生状態を追跡
-//  - PegboardInteractionBus: アルバムタップ時の波紋イベントと即時アートワークシードを仲介
 //
 
 import AppKit
@@ -229,7 +227,7 @@ enum ArtworkNeonPaletteExtractor {
         )
     }
 
-    /// リニア HDR ネオン原色を sRGB 表現へ変換する（Jフック反射・ジャケットリム・波紋用）。
+    /// リニア HDR ネオン原色を sRGB 表現へ変換する（Jフック反射・ジャケットリム用）。
     static func linearToSRGB(_ linear: SIMD3<Float>) -> (r: Double, g: Double, b: Double) {
         let invGamma = 1.0 / 2.2
         let r = pow(max(0.0, min(1.0, Double(linear.x))), invGamma)
@@ -337,7 +335,6 @@ final class NowPlayingNeonTracker: ObservableObject {
     private var paletteCache: [String: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)] = [:]
     private var paletteCacheOrder: [String] = []
     private var fetchTask: Task<Void, Never>?
-    private var pendingSeedEntryID: String?
     private var cancellables: Set<AnyCancellable> = []
     private var visibilityObservers: [NSObjectProtocol] = []
 
@@ -382,7 +379,7 @@ final class NowPlayingNeonTracker: ObservableObject {
     }
 
     /// 既知のジャケット画像から即座に 3 ゾーンパレットを抽出してキャッシュし、
-    /// 対象エントリが現在再生中または再生待機中であれば adaptiveZones へ即時反映する。
+    /// 進行中のアートワーク取得をキャンセルしたうえで adaptiveZones へ即時反映する。
     func seedArtwork(_ image: NSImage?, forEntryID entryID: String) {
         guard let image, !entryID.isEmpty else { return }
         guard let zones = ArtworkNeonPaletteExtractor.extractZones(from: image) else {
@@ -391,23 +388,9 @@ final class NowPlayingNeonTracker: ObservableObject {
         }
         let key = "entry:\(entryID)"
         storeInCache(zones, forKey: key)
-
-        let monitor = PlaybackMonitor.shared
-        let matchesOrPending = monitor.activeEntryID == entryID
-            || monitor.pendingEntryID == entryID
-            || monitor.nowPlayingState.track?.entryID == entryID
-            || pendingSeedEntryID == entryID
-        if matchesOrPending {
-            fetchTask?.cancel()
-            fetchTask = nil
-            applyZones(zones, source: "seed:\(entryID)")
-        }
-    }
-
-    /// タップ直後の再生待機エントリをマークしてから seedArtwork を呼ぶ内部ヘルパー。
-    fileprivate func seedTappedArtwork(_ image: NSImage?, forEntryID entryID: String) {
-        pendingSeedEntryID = entryID
-        seedArtwork(image, forEntryID: entryID)
+        fetchTask?.cancel()
+        fetchTask = nil
+        applyZones(zones, source: "seed:\(entryID)")
     }
 
     private func handlePlaybackUpdate(state: NowPlayingState, inAppArtwork: MusicKit.Artwork?) {
@@ -421,10 +404,6 @@ final class NowPlayingNeonTracker: ObservableObject {
             fetchTask?.cancel()
             fetchTask = nil
             return
-        }
-
-        if let activeID = track.entryID, activeID == pendingSeedEntryID {
-            pendingSeedEntryID = nil
         }
 
         let openEntries = ShelfManager.shared.openShelfIDs.flatMap {
@@ -559,48 +538,5 @@ final class NowPlayingNeonTracker: ObservableObject {
         return simd_length(lhs.0 - rhs.0) > eps
             || simd_length(lhs.1 - rhs.1) > eps
             || simd_length(lhs.2 - rhs.2) > eps
-    }
-}
-
-// MARK: - Click-to-Play Interaction Bus
-
-/// アルバムタップ時のネオン衝撃波リップルを PegboardBackdropView へ伝えるバス。
-/// ShelfView / AlbumSlotView の再評価を起こさず、リーフビュー側だけで購読する。
-@MainActor
-final class PegboardInteractionBus: ObservableObject {
-
-    private static let logger = Logger(
-        subsystem: "com.cacheandbuffer.Sleeves", category: "PegboardNeon")
-
-    static let shared = PegboardInteractionBus()
-
-    struct TapPulse: Equatable {
-        let id: UUID
-        let slotIndex: Int
-        let columns: Int
-        let rows: Int
-        let timestamp: Date
-    }
-
-    @Published private(set) var latestPulse: TapPulse?
-
-    private init() {}
-
-    func emitTapPulse(
-        slotIndex: Int,
-        columns: Int,
-        rows: Int,
-        entryID: String,
-        artwork: NSImage?
-    ) {
-        latestPulse = TapPulse(
-            id: UUID(),
-            slotIndex: slotIndex,
-            columns: columns,
-            rows: rows,
-            timestamp: Date()
-        )
-        Self.logger.debug("pegboard tap pulse emitted: slot=\(slotIndex, privacy: .public) grid=\(columns, privacy: .public)x\(rows, privacy: .public) entryID=\(entryID, privacy: .public)")
-        NowPlayingNeonTracker.shared.seedTappedArtwork(artwork, forEntryID: entryID)
     }
 }

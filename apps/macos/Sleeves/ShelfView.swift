@@ -2917,13 +2917,7 @@ private struct AlbumSlotView: View {
             }
             #endif
             if store.settings.shelfStyle == .pegboard {
-                PegboardInteractionBus.shared.emitTapPulse(
-                    slotIndex: slotIndex,
-                    columns: store.settings.columns,
-                    rows: store.settings.rows,
-                    entryID: entry.id,
-                    artwork: artwork
-                )
+                NowPlayingNeonTracker.shared.seedArtwork(artwork, forEntryID: entry.id)
             }
             Task {
                 do {
