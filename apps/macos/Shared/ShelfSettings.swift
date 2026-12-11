@@ -44,6 +44,10 @@ struct ShelfSettings: Codable, Equatable {
         case pegboard
         /// 物干しロープのクリップ吊り下げ棚(ClotheslineShelfPlugin)
         case clothesline
+        /// スイス・モダニスト様式のモジュラーレコードラック(ModularRackPlugin)
+        case modular
+        /// 北欧モダンな木製縦スラット吸音壁パネル(SlatWallPlugin)
+        case slatWall = "slat-wall"
 
         var id: String { rawValue }
 
@@ -55,6 +59,8 @@ struct ShelfSettings: Codable, Equatable {
             case .rack: return "Record Rack"
             case .pegboard: return "Pegboard"
             case .clothesline: return "Clothesline"
+            case .modular: return "Modular Rack"
+            case .slatWall: return "Slat Wall"
             }
         }
     }

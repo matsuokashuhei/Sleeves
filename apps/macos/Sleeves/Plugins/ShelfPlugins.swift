@@ -527,8 +527,8 @@ enum ShelfPluginRegistry {
     /// 登録済みプラグイン一覧。ここに足すだけで設定画面・永続化・
     /// セル合成まで全部通る
     static let all: [any ShelfPlugin] = [
-        // 構造系(壁・棚板・レッジ・ラック・ペグボード・物干しロープ)は
-        // 効果系より上に表示するため先頭に置く。
+        // 構造系(壁・棚板・レッジ・ラック・ペグボード・物干しロープ・
+        // モジュラーラック・スラットウォール)は効果系より上に表示するため先頭に置く。
         // 壁はスタイル非依存、各構造プラグインはshelfStyleで排他
         WallPlugin(),
         // 照明レイヤー(暖色被せ・周辺減光)は壁backdropの直上に重ねる
@@ -539,6 +539,8 @@ enum ShelfPluginRegistry {
         RackShelfPlugin(),
         PegboardShelfPlugin(),
         ClotheslineShelfPlugin(),
+        ModularRackPlugin(),
+        SlatWallPlugin(),
         LeanDepthPlugin(),
         SleeveGlossPlugin(),
         SunFadePlugin(),
