@@ -85,12 +85,14 @@ struct AmbientLightPlugin: ShelfPlugin {
     /// 当たる」表現として意図的な仕様。vignetteは従来通り
     /// 最上層へのmultiplyなので見た目は等価
     func shelfBackdrop(context: ShelfStructureContext) -> AnyView? {
+        // 壁なし(None)選択時は照らす壁面が存在しないため防御的にスキップ
+        let wall = WallPlugin.wall(in: context.settings)
+        guard wall != .none else { return nil }
         let warmth = min(1, max(0, context.number(Param.warmth, default: 0)))
         let vignette = min(1, max(0, context.number(Param.vignette, default: 0)))
         guard warmth > 0 || vignette > 0 else { return nil }
         // 壁材ごとの個性(暖色の強さ係数・ビネットの乗算色/強さ係数)は
         // 選択中の壁から取る(壁を変えたら照明の見え方も壁材に合わせる)
-        let wall = WallPlugin.wall(in: context.settings)
         let p = wall.agingProfile
         logAppliedOnce(wall: wall, warmth: warmth, vignette: vignette)
         // 背面なのでセルのヒット判定には影響しないが、空き領域への

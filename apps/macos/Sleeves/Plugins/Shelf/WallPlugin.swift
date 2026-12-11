@@ -22,9 +22,12 @@
 //  バックドロップはセルのヒット判定に影響しないが、
 //  空き領域へのタップを壁が食わないよう allowsHitTesting(false)
 //  を掛けている。
-//  壁の無い棚は選択肢に無いため常時有効(canDisable=false。
-//  設定画面にON/OFFトグルを出さず、保存済みのenabled=falseも
-//  resolveで無視される)。
+//  壁のオン/オフはWall選択肢のNoneで行うため、プラグイン自体は
+//  常時有効(canDisable=false。設定画面にON/OFFトグルを出さず、
+//  保存済みのenabled=falseもresolveで無視される)。
+//  None選択時はsuppressesWallBackdropがtrueを返し、Pegboardと
+//  同じ透明背景メカニズム(壁・AmbientLight・GlassBackgroundViewを
+//  スキップしTransparentHitBackgroundViewへ切替)を有効化する。
 //
 
 import SwiftUI
@@ -55,6 +58,8 @@ struct WallPlugin: ShelfPlugin {
     /// internalなのは、壁材ごとの個性(agingProfile)を照明系プラグイン
     /// (AmbientLightPlugin)からも同じ壁で引けるようにするため
     enum Wall: String, CaseIterable, PluginOption {
+        /// 壁なし(透明背景)
+        case none
         /// 暖色クリーム(レコード店の壁)
         case cream
         /// ニュートラルな暖灰
@@ -91,6 +96,7 @@ struct WallPlugin: ShelfPlugin {
         /// 表示ラベル(Localizable.xcstringsのキー)
         var label: String {
             switch self {
+            case .none: return "None"
             case .cream: return "Cream"
             case .warmGray: return "Warm Gray"
             case .charcoal: return "Charcoal"
@@ -115,7 +121,7 @@ struct WallPlugin: ShelfPlugin {
             switch self {
             case .charcoal, .blackboard, .billiardFelt:
                 return true
-            case .cream, .warmGray,
+            case .none, .cream, .warmGray,
                  .paperWhite, .paperKraft, .paperRecycled, .paperNewsprint,
                  .paperLaid, .paperCoated, .concrete,
                  .orangeWool, .fadedBlue, .amberWeave, .grayLinen:
@@ -123,10 +129,10 @@ struct WallPlugin: ShelfPlugin {
             }
         }
 
-        /// テクスチャ壁の場合のアセット名(単色グラデ壁はnil)
+        /// テクスチャ壁の場合のアセット名(壁なし・単色グラデ壁はnil)
         var textureAsset: String? {
             switch self {
-            case .cream, .warmGray, .charcoal: return nil
+            case .none, .cream, .warmGray, .charcoal: return nil
             case .paperWhite: return "paper-white"
             case .paperKraft: return "paper-kraft"
             case .paperRecycled: return "paper-recycled"
@@ -144,11 +150,13 @@ struct WallPlugin: ShelfPlugin {
         }
 
         /// 設定メニューの選択肢行に付ける見本。
-        /// テクスチャ壁は質感サムネイル、単色グラデ壁は代表色
-        /// (gradientの中間色)の丸見本
+        /// Noneは透明(市松模様)、テクスチャ壁は質感サムネイル、
+        /// 単色グラデ壁は代表色(gradientの中間色)の丸見本
         var icon: PluginParameterSpec.Options.Choice.Icon? {
             if let asset = textureAsset { return .texture(asset) }
             switch self {
+            case .none:
+                return .transparent
             case .cream:
                 return .color(
                     red: 0xEB/255, green: 0xE1/255, blue: 0xD0/255)
@@ -169,6 +177,14 @@ struct WallPlugin: ShelfPlugin {
         /// 各要素の強さ係数を壁が持つ
         var agingProfile: AgingProfile {
             switch self {
+            case .none:
+                // 壁なし(透明背景): 描画は抑止されるが参照されても安全な中立プロファイル
+                return .init(
+                    stain: .dark, stainGain: 0,
+                    sepiaMultiply: true, sepiaGain: 0,
+                    fadeMark: .clear,
+                    fadeMarkGain: 0, warmthGain: 0,
+                    vignette: (1, 1, 1), vignetteGain: 0)
             case .cream:
                 return .init(
                     stain: .dark, stainGain: 1,
@@ -316,6 +332,9 @@ struct WallPlugin: ShelfPlugin {
                     Color(red: 0x3E/255, green: 0x3E/255, blue: 0x44/255),
                     Color(red: 0x28/255, green: 0x28/255, blue: 0x2E/255),
                 ])
+            case .none:
+                // 壁なし時は呼ばれないが、参照されても透明を返す
+                return Gradient(colors: [.clear, .clear])
             default:
                 // テクスチャ壁用: 呼ばれないはずだが安全側のフォールバック
                 return Gradient(colors: [.white, .gray])
@@ -344,10 +363,10 @@ struct WallPlugin: ShelfPlugin {
     let id = "wall"
     let displayName = "Wall"
     let category: ShelfPluginCategory = .wall
-    /// 構造系プラグインは既定で有効(壁の無い棚は選択肢に無い)
+    /// 構造系プラグインは既定で有効(壁のオン/オフはWall選択肢のNoneで行う)
     let defaultEnabled = true
-    /// 壁の無い棚は選択肢に無いので常に有効。トグルを出さず、
-    /// 保存済みのenabled=falseも無視される
+    /// 壁のオン/オフはWall選択肢のNoneで行うためプラグイン自体は常に有効。
+    /// トグルを出さず、保存済みのenabled=falseも無視される
     let canDisable = false
 
     init() {
@@ -386,10 +405,29 @@ struct WallPlugin: ShelfPlugin {
         ]
     }
 
+    func isParameterEnabled(
+        _ paramID: String,
+        values: [String: PluginParameterValue]
+    ) -> Bool {
+        // Wall ピッカー自体は常に操作可能。経年スライダー群は壁なし(None)時に無効化する
+        guard paramID != Param.wall else { return true }
+        return resolvedWall(values: values) != .none
+    }
+
+    // MARK: - 壁バックドロップ抑止(None選択時は透明背景)
+
+    func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool {
+        let wall = resolvedWall(context: context)
+        let suppressed = (wall == .none)
+        logWallModeOnce(wall: wall, suppressed: suppressed)
+        return suppressed
+    }
+
     // MARK: - (e) グリッド背面(壁)
 
     func shelfBackdrop(context: ShelfStructureContext) -> AnyView? {
         let wall = resolvedWall(context: context)
+        guard wall != .none else { return nil }
         let backdrop: AnyView
         if let asset = wall.textureAsset {
             // テクスチャ壁: シームレスタイルを敷き詰め、その上に
@@ -605,9 +643,23 @@ struct WallPlugin: ShelfPlugin {
         return a
     }
 
-    private func resolvedWall(context: ShelfStructureContext) -> Wall {
-        let raw = context.text(Param.wall, default: Self.defaultWall.rawValue)
+    private func resolvedWall(values: [String: PluginParameterValue]) -> Wall {
+        let raw = values[Param.wall]?.string ?? Self.defaultWall.rawValue
         return Wall(rawValue: raw) ?? Self.defaultWall
+    }
+
+    private func resolvedWall(context: ShelfStructureContext) -> Wall {
+        resolvedWall(values: context.values)
+    }
+
+    /// プロセス内で初めて観測された壁種別ごとに1回だけバックドロップ抑止状態を記録する。
+    /// 単一の前回値比較にすると複数シェルフが異なる壁(例: none / concrete)を表示している際に
+    /// 再描画ごとへピンポンしてログスパムになるため、既出集合で1回限りに抑える。
+    /// シェルフ単位の遷移は ShelfView 側の `.onChange(of: suppressWall)` で記録する
+    private static var loggedWallModes: Set<Wall> = []
+    private func logWallModeOnce(wall: Wall, suppressed: Bool) {
+        guard Self.loggedWallModes.insert(wall).inserted else { return }
+        Self.logger.notice("wall backdrop mode observed: wall=\(wall.rawValue, privacy: .public) suppressWallBackdrop=\(suppressed, privacy: .public)")
     }
 
     /// プロセス内で最初の1回だけ解決値を記録する

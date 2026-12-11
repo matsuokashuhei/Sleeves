@@ -572,11 +572,19 @@ private struct ShelfEffectSettings: View {
             }
         }
         // パラメータ調整UIは有効/無効に関わらず常時表示し、
-        // 無効時は標準のディセーブル表現(グレー・操作不可)にする
+        // プラグイン無効時またはプラグイン自身がパラメータを無効とした時
+        // (例: Wall=None時の経年スライダー群)は標準のディセーブル表現にする
+        let pluginEnabled = isEnabled(plugin)
+        let resolvedValues = (store.settings.plugins[plugin.id]
+            ?? PluginState(enabled: plugin.defaultEnabled))
+            .resolvedValues(specs: plugin.parameterSpecs)
         ForEach(plugin.parameterSpecs, id: \.id) { spec in
             parameterControl(plugin, spec: spec)
+                .disabled(
+                    !pluginEnabled
+                        || !plugin.isParameterEnabled(spec.id, values: resolvedValues)
+                )
         }
-        .disabled(!isEnabled(plugin))
     }
 
     @ViewBuilder
@@ -852,6 +860,27 @@ private struct PluginOptionsRow: View {
                     tile.draw(in: rect)
                     NSGraphicsContext.current?.restoreGraphicsState()
                 }
+            case .transparent:
+                // 透明を表す4ptグリッドのライト/ダークグレー市松模様を円内にクリップ描画
+                NSGraphicsContext.current?.saveGraphicsState()
+                oval.addClip()
+                let tile: CGFloat = 4
+                let light = NSColor(white: 0.92, alpha: 1)
+                let dark = NSColor(white: 0.72, alpha: 1)
+                let cols = Int(ceil(rect.width / tile))
+                let rows = Int(ceil(rect.height / tile))
+                for row in 0..<rows {
+                    for col in 0..<cols {
+                        ((row + col).isMultiple(of: 2) ? light : dark).setFill()
+                        NSRect(
+                            x: rect.minX + CGFloat(col) * tile,
+                            y: rect.minY + CGFloat(row) * tile,
+                            width: tile,
+                            height: tile
+                        ).fill()
+                    }
+                }
+                NSGraphicsContext.current?.restoreGraphicsState()
             }
             // 白っぽい見本が地の色に溶けないよう薄い縁を付ける
             NSColor.separatorColor.setStroke()

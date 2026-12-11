@@ -138,6 +138,8 @@ enum PluginParameterSpec: Equatable {
                 case gradient([RGB])
                 /// アセットカタログの画像を丸く切り抜いた見本
                 case texture(String)
+                /// 透明(壁なし等)を表す市松模様の丸見本
+                case transparent
             }
 
             init(id: String, label: String, icon: Icon? = nil) {
