@@ -790,8 +790,12 @@ struct ShelfView: View {
             // ignoresSafeAreaでタイトルバー帯の下までガラスを伸ばす。
             // ガラス(NSVisualEffectView)も同じ切り欠きでクリップ
             // しないと、抜いた領域が曇りガラスとして残って透けない。
-            // suppressWall時はデスクトップ全面透過にするためガラスも省く
-            if !suppressWall {
+            // suppressWall時はガラスを省き、代わりに透明ヒットテスト面を敷いて
+            // 空きスロット・余白のクリックとホバーを受け止める
+            if suppressWall {
+                TransparentHitBackgroundView()
+                    .ignoresSafeArea()
+            } else {
                 GlassBackgroundView()
                     .ignoresSafeArea()
                     .clipShape(WindowNotchShape(regions: notchRegions))
@@ -822,7 +826,8 @@ struct ShelfView: View {
                     self.chrome.setActive(active)
                     Self.logger.notice("window active changed: \(active, privacy: .public) shelf=\(self.shelfID, privacy: .public)")
                 },
-                showTrafficLights: chrome.isVisible
+                showTrafficLights: chrome.isVisible,
+                captureTransparentHits: suppressWall
             )
         }
     }
