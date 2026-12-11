@@ -423,6 +423,10 @@ struct WallPlugin: ShelfPlugin {
         return suppressed
     }
 
+    func prefersDarkWatermark(context: ShelfStructureContext) -> Bool {
+        Self.wall(in: context.settings).isDark
+    }
+
     // MARK: - (e) グリッド背面(壁)
 
     func shelfBackdrop(context: ShelfStructureContext) -> AnyView? {

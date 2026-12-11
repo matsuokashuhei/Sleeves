@@ -42,6 +42,8 @@ struct ShelfSettings: Codable, Equatable {
         case rack
         /// 黒スチール製の有孔ボード+背面ネオンライト(PegboardShelfPlugin)
         case pegboard
+        /// 物干しロープのクリップ吊り下げ棚(ClotheslineShelfPlugin)
+        case clothesline
 
         var id: String { rawValue }
 
@@ -52,6 +54,7 @@ struct ShelfSettings: Codable, Equatable {
             case .ledge: return "Wood Ledges"
             case .rack: return "Record Rack"
             case .pegboard: return "Pegboard"
+            case .clothesline: return "Clothesline"
             }
         }
     }

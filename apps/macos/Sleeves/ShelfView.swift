@@ -547,7 +547,8 @@ struct ShelfView: View {
             rowSpacing: rowSpacing,
             edgePadding: edgePadding,
             topPadding: topPadding,
-            bottomPadding: bottomPadding
+            bottomPadding: bottomPadding,
+            slotEntries: slots.map(\.entry)
         )
         // スロットごとのコンテンツオフセット(構造プラグインの
         // slotContentOffset。例: Record Rackは開口の中央・床の上へ
@@ -1977,7 +1978,8 @@ struct ShelfView: View {
             rowSpacing: spacing.row,
             edgePadding: padding.edge,
             topPadding: padding.top,
-            bottomPadding: padding.bottom)
+            bottomPadding: padding.bottom,
+            slotEntries: store.paddedSlots())
     }
 
     /// index番スロットの見た目の矩形 = ピッチ位置(slotRect) +
@@ -2890,7 +2892,9 @@ private struct AlbumSlotView: View {
         let plugins = ShelfPluginRegistry.resolve(
             settings: store.settings,
             cellSize: store.settings.artworkSize.points,
-            cellIndex: slotIndex
+            cellIndex: slotIndex,
+            entry: entry,
+            artwork: artwork
         )
         jacket
             // (a) ジャケット画像の修飾 + (b) オーバーレイ + (c) 面の変形

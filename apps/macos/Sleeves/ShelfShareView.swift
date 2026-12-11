@@ -126,7 +126,9 @@ struct ShelfShareView: View {
             rowSpacing: rowSpacing,
             edgePadding: edgePadding,
             topPadding: topPadding,
-            bottomPadding: bottomPadding
+            bottomPadding: bottomPadding,
+            slotEntries: slots,
+            isSnapshot: true
         )
         // スロットごとのコンテンツオフセットもshelfGridと同じ。
         // 構造プラグインがレコードをずらす場合(Record Rackの
@@ -202,10 +204,9 @@ struct ShelfShareView: View {
                     canvasSize: CGSize(width: width, height: height),
                     transparentRegions: transparentRegions
                 )
-                let isWallActive = !suppressWall && resolvedShelf.contains { $0.plugin is WallPlugin }
-                let isPegboardActive = resolvedShelf.contains { $0.plugin is PegboardShelfPlugin }
-                let isDarkBackground = (isWallActive && WallPlugin.wall(in: settings).isDark)
-                    || (isPegboardActive && PegboardShelfPlugin.isDarkBackground(in: settings))
+                let isDarkBackground = ShelfPluginRegistry.prefersDarkWatermark(
+                    resolved: resolvedShelf
+                )
                 // Webサイトのブランドカラー準拠: 暗い壁は --ink-inverse (#F7F2E9)、それ以外は --ink-primary (#231D18)
                 let textColor = isDarkBackground
                     ? Color(red: 0xF7 / 255.0, green: 0xF2 / 255.0, blue: 0xE9 / 255.0)
@@ -278,7 +279,10 @@ private struct ShareSlotView: View {
         let plugins = ShelfPluginRegistry.resolve(
             settings: settings,
             cellSize: settings.artworkSize.points,
-            cellIndex: slotIndex
+            cellIndex: slotIndex,
+            entry: entry,
+            isSnapshot: true,
+            artwork: image
         )
         jacket
             // (a) ジャケット修飾 + (b) オーバーレイ + (c) 面の変形
