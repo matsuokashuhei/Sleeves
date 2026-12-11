@@ -44,7 +44,7 @@ private struct MetalNeonParams {
     var boardIsWhite: Float        // offset 124, size 4  (0 or 1)
     var roomDim: Float             // offset 128, size 4  (0..1)
     var transparentWall: Float     // offset 132, size 4  (0 = Wall, 1 = Transparent)
-    var _pad1: Float               // offset 136, size 4  (explicit 16-byte alignment padding)
+    var colorPhase: Float          // offset 136, size 4  (0 = static, >0 = cyclic flow phase)
     var _pad2: Float               // offset 140, size 4  (-> 144B)
 }
 
@@ -90,7 +90,7 @@ struct MetalNeonParams {
     float boardIsWhite;
     float roomDim;
     float transparentWall;
-    float _pad1;
+    float colorPhase;
     float _pad2;
 };
 
@@ -155,11 +155,34 @@ static inline float sdCapsule(float2 p, float2 a, float2 b, float r) {
 
 static inline float3 sampleNeonColor(float2 pt, constant MetalNeonParams& u) {
     float2 uv = clamp((pt - u.boardMin) / max(u.boardSize, float2(1.0)), -0.15, 1.15);
-    float t = clamp(uv.x * 0.78 + uv.y * 0.22 + 0.04 * sin(uv.y * 4.0), 0.0, 1.0);
-    if (t < 0.5) {
-        return mix(u.neonRGB1.xyz, u.neonRGB2.xyz, smoothstep(0.0, 0.5, t));
+    float baseT = uv.x * 0.78 + uv.y * 0.22 + 0.04 * sin(uv.y * 4.0);
+    if (u.colorPhase <= 0.0001) {
+        float t = clamp(baseT, 0.0, 1.0);
+        if (t < 0.5) {
+            return mix(u.neonRGB1.xyz, u.neonRGB2.xyz, smoothstep(0.0, 0.5, t));
+        } else {
+            return mix(u.neonRGB2.xyz, u.neonRGB3.xyz, smoothstep(0.5, 1.0, t));
+        }
+    }
+
+    float zoneDiff = length(u.neonRGB1.xyz - u.neonRGB2.xyz)
+        + length(u.neonRGB2.xyz - u.neonRGB3.xyz);
+    if (zoneDiff < 0.02) {
+        float angle = (baseT + u.colorPhase) * 6.2831853;
+        float wave = 0.88 + 0.18 * sin(angle);
+        float harmonic = 0.055 * cos(angle);
+        float3 base = u.neonRGB1.xyz;
+        float3 shifted = clamp(base + float3(harmonic, -harmonic * 0.45, -harmonic), 0.005, 1.25);
+        return shifted * wave;
+    }
+
+    float tc = fract(baseT + u.colorPhase);
+    if (tc < (1.0 / 3.0)) {
+        return mix(u.neonRGB1.xyz, u.neonRGB2.xyz, smoothstep(0.0, 1.0 / 3.0, tc));
+    } else if (tc < (2.0 / 3.0)) {
+        return mix(u.neonRGB2.xyz, u.neonRGB3.xyz, smoothstep(1.0 / 3.0, 2.0 / 3.0, tc));
     } else {
-        return mix(u.neonRGB2.xyz, u.neonRGB3.xyz, smoothstep(0.5, 1.0, t));
+        return mix(u.neonRGB3.xyz, u.neonRGB1.xyz, smoothstep(2.0 / 3.0, 1.0, tc));
     }
 }
 
@@ -203,7 +226,7 @@ static inline float3 neonFilmicTonemap(float3 linearRGB) {
     val = clamp(val, 0.0, 1.0);
 
     float highlightMask = smoothstep(0.65, 0.98, max(val.r, max(val.g, val.b)));
-    val = pow(val, float3(mix(1.30, 1.0, highlightMask)));
+    val = pow(max(val, float3(1e-6)), float3(mix(1.30, 1.0, highlightMask)));
     float luma = dot(val, float3(0.2126, 0.7152, 0.0722));
     float satBoost = mix(1.34, 1.04, highlightMask);
     val = clamp(mix(float3(luma), val, satBoost), 0.0, 1.0);
@@ -253,14 +276,15 @@ static inline float backlitWallRadiance(float2 pt, constant MetalNeonParams& u) 
     float2 stripHalf = max(bHalf - float2(26.0, 24.0), float2(8.0));
     float dStrip = abs(sdRoundedBox(pt - bCenter, stripHalf, 8.0));
 
-    float stripGlow = 0.56 + 0.64 / (1.0 + pow(dStrip / 48.0, 1.45));
+    float stripGlow = 0.56 + 0.64 / (1.0 + pow(max(1e-5, dStrip / 48.0), 1.45));
 
     float2 n = (pt - bCenter) / max(bHalf, float2(1.0));
     float smoothFlow = 0.94 + 0.08 * sin(n.x * 1.9 + 0.35) * cos(n.y * 1.4 - 0.25);
     float edgeR = length(n * float2(0.85, 0.92));
     float cornerSoft = 1.0 - 0.14 * smoothstep(0.75, 1.35, edgeR);
+    float diodeMicro = 0.96 + 0.05 * cos((pt.x + pt.y) * 0.14);
 
-    return max(0.38, stripGlow * smoothFlow * cornerSoft);
+    return max(0.38, stripGlow * smoothFlow * cornerSoft * diodeMicro);
 }
 
 // MARK: - Pass 1: Wall Dimming & Physical Board Shadow Mask (.multiply over WallPlugin)
@@ -339,8 +363,11 @@ kernel void pegboardSceneHDRKernel(
 
         float rGap = 1.6 + 2.2 * u.spread;
         float rWall = 9.5 + 24.0 * u.spread;
-        float gapEscape = 1.0 / pow(1.0 + dOut / rGap, 2.45);
-        float wallFlood = 1.0 / pow(1.0 + dOut / rWall, 2.05);
+        float2 relAbs = abs(pt - bCenter) / max(bHalf, float2(1.0));
+        float perimCoord = (relAbs.x > relAbs.y) ? pt.y : pt.x;
+        float diodeRhythm = 1.0 + 0.055 * cos(perimCoord * 0.42) * exp(-dOut / 6.5);
+        float gapEscape = diodeRhythm / pow(max(1.0, 1.0 + dOut / rGap), 2.45);
+        float wallFlood = 1.0 / pow(max(1.0, 1.0 + dOut / rWall), 2.05);
 
         float2 edgeProx = min(pt, u.canvasSize - pt);
         float windowEdge = min(edgeProx.x, edgeProx.y);
@@ -384,8 +411,9 @@ kernel void pegboardSceneHDRKernel(
             // Jet-black matte powder-coated steel (unchanged)
             float microGrain = (hash21(floor(pt * u.scale)) - 0.5) * 0.0012;
             float powderCloud = (fbm3(pt * 0.06) - 0.5) * 0.0009;
+            float satinDiag = (uvBoard.x * 0.72 + uvBoard.y * 0.58 - 0.45) / 0.26;
             float satin = 0.0014 * (1.0 - uvBoard.y)
-                + 0.0012 * exp(-pow((uvBoard.x * 0.72 + uvBoard.y * 0.58 - 0.45) / 0.26, 2.0));
+                + 0.0012 * exp(-(satinDiag * satinDiag));
             float3 steelBase = float3(0.0020, 0.0022, 0.0032) + float3(satin + microGrain + powderCloud);
             steelBase = max(steelBase, float3(0.0010));
 
@@ -438,7 +466,8 @@ kernel void pegboardSceneHDRKernel(
 
         if (dAperture < 1e5) {
             float apertureMask = 1.0 - smoothstep(-px * 0.6, px * 0.6, dAperture);
-            float rimBevel = exp(-pow(max(0.0, dAperture) / 0.75, 2.0)) * (1.0 - apertureMask);
+            float rimDist = max(0.0, dAperture) / 0.75;
+            float rimBevel = exp(-(rimDist * rimDist)) * (1.0 - apertureMask);
 
             if (u.boardIsWhite < 0.5) {
                 if (u.brightness <= 0.001) {
@@ -457,7 +486,7 @@ kernel void pegboardSceneHDRKernel(
                         : (0.88 + 0.22 * hash21(float2(float(col) * 1.37 + 3.1, float(row) * 2.19 + 7.7)));
 
                     float radialNorm = isSlot ? 0.30 : clamp(length(pt - holeCenter) / max(u.holeRadius, 0.1), 0.0, 1.0);
-                    float bevelFalloff = 1.0 - 0.62 * pow(radialNorm, 2.8);
+                    float bevelFalloff = 1.0 - 0.62 * pow(max(1e-5, radialNorm), 2.8);
 
                     float baseLum = pow(u.brightness, 1.05) * wallField * holeJitter;
                     float holeRadiance = baseLum * 14.5 * bevelFalloff * (isSlot ? 0.62 : 1.0);
@@ -653,7 +682,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         subsystem: "com.cacheandbuffer.Sleeves", category: "PegboardMetal")
 
     private static let maxTextureDimension: CGFloat = 4096
-    private static let maxCacheEntries = 8
+    private static let maxCacheEntries = 12
 
     struct RenderRequest {
         let canvasSize: CGSize
@@ -674,6 +703,49 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let wallIsDark: Bool
         let boardIsWhite: Bool
         let transparentWall: Bool
+        let colorPhase: Double
+
+        init(
+            canvasSize: CGSize,
+            displayScale: CGFloat,
+            boardRect: CGRect,
+            cornerRadius: CGFloat,
+            firstHole: CGPoint,
+            holePitch: CGFloat,
+            holeRadius: CGFloat,
+            holeCols: Int,
+            holeRows: Int,
+            neonRGB1: SIMD3<Float>,
+            neonRGB2: SIMD3<Float>,
+            neonRGB3: SIMD3<Float>,
+            brightness: Double,
+            spread: Double,
+            roomDim: Double,
+            wallIsDark: Bool,
+            boardIsWhite: Bool,
+            transparentWall: Bool,
+            colorPhase: Double = 0.0
+        ) {
+            self.canvasSize = canvasSize
+            self.displayScale = displayScale
+            self.boardRect = boardRect
+            self.cornerRadius = cornerRadius
+            self.firstHole = firstHole
+            self.holePitch = holePitch
+            self.holeRadius = holeRadius
+            self.holeCols = holeCols
+            self.holeRows = holeRows
+            self.neonRGB1 = neonRGB1
+            self.neonRGB2 = neonRGB2
+            self.neonRGB3 = neonRGB3
+            self.brightness = brightness
+            self.spread = spread
+            self.roomDim = roomDim
+            self.wallIsDark = wallIsDark
+            self.boardIsWhite = boardIsWhite
+            self.transparentWall = transparentWall
+            self.colorPhase = colorPhase
+        }
     }
 
     struct RenderedLayers: @unchecked Sendable {
@@ -718,6 +790,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let wallIsDark: Bool
         let boardIsWhite: Bool
         let transparentWall: Bool
+        let colorPhaseQ: Int
     }
 
     private let pipeline: Pipeline?
@@ -811,6 +884,20 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let pixelH = max(1, min(Int(Self.maxTextureDimension), Int((request.canvasSize.height * effectiveScale).rounded())))
 
         let clampedRoomDim = min(1.0, max(0.0, request.roomDim))
+        let colorPhaseQ: Int
+        let shaderColorPhase: Float
+        if request.colorPhase <= 0.0001 {
+            colorPhaseQ = 0
+            shaderColorPhase = 0.0
+        } else {
+            let rem = request.colorPhase.truncatingRemainder(dividingBy: 1.0)
+            let clampedPhase = rem < 0.0 ? rem + 1.0 : rem
+            let step = Int((clampedPhase * 48.0).rounded()) % 48
+            // 0 は静的モード専用に予約し、Flow モードの 48 巡回ステップは 1...48 へ割り当てる
+            // (周回境界で静的モードへ1フレーム跳ねるのを防ぐ)
+            colorPhaseQ = step == 0 ? 48 : step
+            shaderColorPhase = step == 0 ? 0.0005 : Float(step) / 48.0
+        }
         let key = CacheKey(
             canvasW: Int((request.canvasSize.width * 2).rounded()),
             canvasH: Int((request.canvasSize.height * 2).rounded()),
@@ -840,7 +927,8 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             roomDimQ: Int((clampedRoomDim * 1000).rounded()),
             wallIsDark: request.wallIsDark,
             boardIsWhite: request.boardIsWhite,
-            transparentWall: request.transparentWall
+            transparentWall: request.transparentWall,
+            colorPhaseQ: colorPhaseQ
         )
 
         lock.lock()
@@ -876,7 +964,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             boardIsWhite: request.boardIsWhite ? 1.0 : 0.0,
             roomDim: Float(clampedRoomDim),
             transparentWall: request.transparentWall ? 1.0 : 0.0,
-            _pad1: 0,
+            colorPhase: shaderColorPhase,
             _pad2: 0
         )
 

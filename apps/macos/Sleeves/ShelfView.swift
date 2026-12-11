@@ -2916,6 +2916,15 @@ private struct AlbumSlotView: View {
                 return
             }
             #endif
+            if store.settings.shelfStyle == .pegboard {
+                PegboardInteractionBus.shared.emitTapPulse(
+                    slotIndex: slotIndex,
+                    columns: store.settings.columns,
+                    rows: store.settings.rows,
+                    entryID: entry.id,
+                    artwork: artwork
+                )
+            }
             Task {
                 do {
                     try await monitor.toggle(entry)
