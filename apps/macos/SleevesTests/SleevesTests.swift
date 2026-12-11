@@ -1323,6 +1323,33 @@ struct ShelfSettingsTests {
         }
     }
 
+    @Test func pegboardRoomDimRoundTripsThroughJSON() throws {
+        for roomDim in [0.0, 0.35, 0.45, 1.0] {
+            let original = ShelfSettings(
+                columns: 3,
+                rows: 2,
+                artworkSize: .l,
+                shelfStyle: .pegboard,
+                plugins: [
+                    "pegboard-shelf": PluginState(
+                        enabled: true,
+                        values: [
+                            "board-color": .string("white"),
+                            "neon-color": .string("electric-blue"),
+                            "neon-brightness": .number(0.88),
+                            "glow-spread": .number(0.0),
+                            "room-dim": .number(roomDim),
+                        ]
+                    )
+                ]
+            )
+            let data = try JSONEncoder().encode(original)
+            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+            #expect(decoded == original)
+            #expect(decoded.plugins["pegboard-shelf"]?.values["room-dim"] == .number(roomDim))
+        }
+    }
+
     @Test func pluginChoiceGradientIconEquatability() {
         typealias Icon = PluginParameterSpec.Options.Choice.Icon
         let cyberA = Icon.gradient([

@@ -22,26 +22,30 @@ import os
 // MARK: - ABI-Safe GPU Uniform Structs
 
 /// Pass 1 / Pass 2 共通ユニフォーム。
-/// Swift と MSL の両方で暗黙パディングが一切生じないレイアウト (計128バイト、16バイト整列)。
+/// Swift と MSL の両方で暗黙パディングが一切生じないレイアウト (計144バイト、16バイト整列)。
 private struct MetalNeonParams {
-    var canvasSize: SIMD2<Float>   // offset 0,  size 8  (points)
-    var pixelSize: SIMD2<Float>    // offset 8,  size 8  (pixels)
-    var boardMin: SIMD2<Float>     // offset 16, size 8  (points)
-    var boardSize: SIMD2<Float>    // offset 24, size 8  (points)
-    var firstHole: SIMD2<Float>    // offset 32, size 8  (points)
-    var scale: Float               // offset 40, size 4  (effective pixels per point)
-    var cornerRadius: Float        // offset 44, size 4  (points)
-    var holePitch: Float           // offset 48, size 4  (points)
-    var holeRadius: Float          // offset 52, size 4  (points)
-    var holeCols: Int32            // offset 56, size 4
-    var holeRows: Int32            // offset 60, size 4
-    var neonRGB1: SIMD4<Float>     // offset 64, size 16 (.xyz: zone 1 linear HDR)
-    var neonRGB2: SIMD4<Float>     // offset 80, size 16 (.xyz: zone 2 linear HDR)
-    var neonRGB3: SIMD4<Float>     // offset 96, size 16 (.xyz: zone 3 linear HDR)
-    var brightness: Float          // offset 112, size 4 (0..1)
-    var spread: Float              // offset 116, size 4 (0..1)
-    var wallIsDark: Float          // offset 120, size 4 (0 or 1)
-    var boardIsWhite: Float        // offset 124, size 4 (0 or 1 -> 128B)
+    var canvasSize: SIMD2<Float>   // offset 0,   size 8  (points)
+    var pixelSize: SIMD2<Float>    // offset 8,   size 8  (pixels)
+    var boardMin: SIMD2<Float>     // offset 16,  size 8  (points)
+    var boardSize: SIMD2<Float>    // offset 24,  size 8  (points)
+    var firstHole: SIMD2<Float>    // offset 32,  size 8  (points)
+    var scale: Float               // offset 40,  size 4  (effective pixels per point)
+    var cornerRadius: Float        // offset 44,  size 4  (points)
+    var holePitch: Float           // offset 48,  size 4  (points)
+    var holeRadius: Float          // offset 52,  size 4  (points)
+    var holeCols: Int32            // offset 56,  size 4
+    var holeRows: Int32            // offset 60,  size 4
+    var neonRGB1: SIMD4<Float>     // offset 64,  size 16 (.xyz: zone 1 linear HDR)
+    var neonRGB2: SIMD4<Float>     // offset 80,  size 16 (.xyz: zone 2 linear HDR)
+    var neonRGB3: SIMD4<Float>     // offset 96,  size 16 (.xyz: zone 3 linear HDR)
+    var brightness: Float          // offset 112, size 4  (0..1)
+    var spread: Float              // offset 116, size 4  (0..1)
+    var wallIsDark: Float          // offset 120, size 4  (0 or 1)
+    var boardIsWhite: Float        // offset 124, size 4  (0 or 1)
+    var roomDim: Float             // offset 128, size 4  (0..1)
+    var _pad0: Float               // offset 132, size 4  (explicit 16-byte alignment padding)
+    var _pad1: Float               // offset 136, size 4
+    var _pad2: Float               // offset 140, size 4  (-> 144B)
 }
 
 /// Pass 3 ブルーム用ユニフォーム (16バイト、8バイト整列)。
@@ -84,6 +88,10 @@ struct MetalNeonParams {
     float spread;
     float wallIsDark;
     float boardIsWhite;
+    float roomDim;
+    float _pad0;
+    float _pad1;
+    float _pad2;
 };
 
 struct BloomParams {
@@ -271,13 +279,17 @@ kernel void pegboardWallDimKernel(
 
     float targetDim = mix(0.08, 0.22, u.wallIsDark);
     float outerFade = mix(0.42, 1.0, exp(-max(0.0, dBoard) / (22.0 + 30.0 * u.spread)));
-    float roomDim = mix(1.0, targetDim * outerFade, smoothstep(0.0, 0.45, u.brightness));
+    float darkFloor = clamp(targetDim * outerFade, 0.015, 1.0);
+    float clampedRoomDim = clamp(u.roomDim, 0.0, 1.0);
+    float roomDimMask = (clampedRoomDim <= 0.001)
+        ? 1.0
+        : mix(1.0, darkFloor, pow(clampedRoomDim, 1.15));
 
     float2 shadowCenter = bCenter + float2(0.0, 3.5);
     float dShadow = sdRoundedBox(pt - shadowCenter, bHalf + float2(0.5, 0.5), u.cornerRadius + 1.5);
     float boardShadow = 1.0 - 0.68 * exp(-max(0.0, dShadow) / 6.0);
 
-    float finalDim = clamp(roomDim * boardShadow, 0.015, 1.0);
+    float finalDim = clamp(roomDimMask * boardShadow, 0.015, 1.0);
     dimOut.write(half4(half3(finalDim), 1.0h), gid);
 }
 
@@ -359,7 +371,8 @@ kernel void pegboardSceneHDRKernel(
             boardHDR = steelBase;
         } else {
             // Matte powder-coated white architectural pegboard (IKEA SKADIS-style)
-            float dimFactor = mix(1.85, 1.18, smoothstep(0.0, 0.45, u.brightness));
+            float clampedRoomDim = clamp(u.roomDim, 0.0, 1.0);
+            float dimFactor = mix(1.85, 1.18, clampedRoomDim);
             float2 centered = uvBoard - float2(0.5, 0.42);
             float dome = 1.0 + 0.12 * (1.0 - uvBoard.y) - 0.14 * dot(centered, centered);
             float satinDiag = (uvBoard.x * 0.72 + uvBoard.y * 0.58 - 0.45) / 0.28;
@@ -372,7 +385,7 @@ kernel void pegboardSceneHDRKernel(
 
             float outerFresnel = exp(-edgeDist / 1.4);
             float outerBounce = exp(-edgeDist / (20.0 + 16.0 * u.spread));
-            whiteBase += float3(0.24) * topCatch * mix(1.0, 0.45, u.brightness);
+            whiteBase += float3(0.24) * topCatch * mix(1.0, 0.45, clampedRoomDim);
             whiteBase += neonRGB * (u.brightness * 0.85 * outerFresnel);
             whiteBase += neonRGB * (u.brightness * 0.24 * outerBounce);
 
@@ -616,6 +629,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let neonRGB3: SIMD3<Float>
         let brightness: Double
         let spread: Double
+        let roomDim: Double
         let wallIsDark: Bool
         let boardIsWhite: Bool
     }
@@ -657,6 +671,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let neon3R: Int, neon3G: Int, neon3B: Int
         let brightnessQ: Int
         let spreadQ: Int
+        let roomDimQ: Int
         let wallIsDark: Bool
         let boardIsWhite: Bool
     }
@@ -751,6 +766,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let pixelW = max(1, min(Int(Self.maxTextureDimension), Int((request.canvasSize.width * effectiveScale).rounded())))
         let pixelH = max(1, min(Int(Self.maxTextureDimension), Int((request.canvasSize.height * effectiveScale).rounded())))
 
+        let clampedRoomDim = min(1.0, max(0.0, request.roomDim))
         let key = CacheKey(
             canvasW: Int((request.canvasSize.width * 2).rounded()),
             canvasH: Int((request.canvasSize.height * 2).rounded()),
@@ -777,6 +793,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             neon3B: Int((request.neonRGB3.z * 1000).rounded()),
             brightnessQ: Int((request.brightness * 1000).rounded()),
             spreadQ: Int((request.spread * 1000).rounded()),
+            roomDimQ: Int((clampedRoomDim * 1000).rounded()),
             wallIsDark: request.wallIsDark,
             boardIsWhite: request.boardIsWhite
         )
@@ -811,7 +828,11 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             brightness: Float(request.brightness),
             spread: Float(request.spread),
             wallIsDark: request.wallIsDark ? 1.0 : 0.0,
-            boardIsWhite: request.boardIsWhite ? 1.0 : 0.0
+            boardIsWhite: request.boardIsWhite ? 1.0 : 0.0,
+            roomDim: Float(clampedRoomDim),
+            _pad0: 0,
+            _pad1: 0,
+            _pad2: 0
         )
 
         guard let layers = executeGPU(
@@ -844,10 +865,11 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let msStr = String(format: "%.2f", elapsedMs)
         let scaleStr = String(format: "%.2f", effectiveScale)
         let boardLabel = request.boardIsWhite ? "white" : "black"
+        let roomDimStr = String(format: "%.2f", clampedRoomDim)
         if isFirst {
-            Self.logger.notice("pegboard Metal first render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) timeMs=\(msStr, privacy: .public)")
+            Self.logger.notice("pegboard Metal first render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) roomDim=\(roomDimStr, privacy: .public) timeMs=\(msStr, privacy: .public)")
         } else {
-            Self.logger.debug("pegboard Metal render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) timeMs=\(msStr, privacy: .public)")
+            Self.logger.debug("pegboard Metal render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) roomDim=\(roomDimStr, privacy: .public) timeMs=\(msStr, privacy: .public)")
         }
 
         return layers

@@ -47,6 +47,8 @@ struct PegboardShelfPlugin: ShelfPlugin {
         static let neonBrightness = "neon-brightness"
         /// 漏れ光・ハローの広がり(0-1)
         static let glowSpread = "glow-spread"
+        /// 壁面の減光量(0-1)。0で元の壁をそのまま維持
+        static let roomDim = "room-dim"
         /// 穿孔穴の直径(pt。4-10)
         static let holeSize = "hole-size"
         /// フック前唇のジャケット下端への重なり量(pt。0-8、0で非表示)
@@ -327,20 +329,17 @@ struct PegboardShelfPlugin: ShelfPlugin {
     private static let defaultNeonColor = NeonColor.electricBlue
     static let defaultNeonBrightness: Double = 0.88
     static let defaultGlowSpread: Double = 0.70
+    static let defaultRoomDim: Double = 0.0
     static let defaultHoleSize: Double = 6.5
     static let defaultHookLip: Double = 5
 
     /// 共有スナップショット(ShelfShareView)の透かし文字色切替用。
-    /// ネオン点灯中(brightness > 0.05)または黒ボード選択時は暗背景扱いとし、
-    /// 白ボードかつ消灯時のみ明背景扱いにして白地に暗い文字を出す
+    /// 透かしはボード外側の壁余白(wallMargin)右下隅に載るため、
+    /// 壁面減光(roomDim >= 0.45)のときのみ暗背景扱いとする
+    /// (ShelfShareView側で WallPlugin.wall(in: settings).isDark と論理和を取る)
     static func isDarkBackground(in settings: ShelfSettings) -> Bool {
         let values = settings.plugins["pegboard-shelf"]?.values ?? [:]
-        let brightness = min(
-            1,
-            max(0, values[Param.neonBrightness]?.number ?? Self.defaultNeonBrightness))
-        let rawColor = values[Param.boardColor]?.string ?? Self.defaultBoardColor.rawValue
-        let boardColor = BoardColor(rawValue: rawColor) ?? Self.defaultBoardColor
-        return brightness > 0.05 || boardColor == .black
+        return resolvedRoomDim(values: values) >= 0.45
     }
 
     /// 外周余白の固定加算量(pt)。スライダー変更でウィンドウサイズを動かさないため固定
@@ -388,6 +387,13 @@ struct PegboardShelfPlugin: ShelfPlugin {
                 range: 0...1,
                 step: 0.01,
                 defaultValue: Self.defaultGlowSpread
+            )),
+            .slider(.init(
+                id: Param.roomDim,
+                label: "Room Dim",
+                range: 0...1,
+                step: 0.01,
+                defaultValue: Self.defaultRoomDim
             )),
             .slider(.init(
                 id: Param.holeSize,
@@ -456,6 +462,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
         let neon = resolvedNeonColor(values: context.values)
         let brightness = resolvedNeonBrightness(values: context.values)
         let spread = resolvedGlowSpread(values: context.values)
+        let roomDim = resolvedRoomDim(context: context)
         let holeSize = resolvedHoleSize(values: context.values)
         let hookLip = resolvedHookLip(values: context.values)
         logAppliedOnce(
@@ -463,6 +470,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
             neon: neon,
             brightness: brightness,
             spread: spread,
+            roomDim: roomDim,
             holeSize: holeSize,
             hookLip: hookLip,
             columns: context.gridColumns,
@@ -475,6 +483,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
                 neon: neon,
                 brightness: brightness,
                 spread: spread,
+                roomDim: roomDim,
                 holeSize: holeSize,
                 wallIsDark: WallPlugin.wall(in: context.settings).isDark
             )
@@ -492,6 +501,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
         let boardColor = resolvedBoardColor(values: context.values)
         let neon = resolvedNeonColor(values: context.values)
         let brightness = resolvedNeonBrightness(values: context.values)
+        let roomDim = resolvedRoomDim(context: context)
         let cell = context.cellSize
         // セル下端から下へ伸びる短いスチール軸のクランプ規則
         let stemLength = min(
@@ -532,7 +542,8 @@ struct PegboardShelfPlugin: ShelfPlugin {
                             stemLength: stemLength,
                             boardColor: boardColor,
                             localNeon: leftNeon,
-                            brightness: brightness)
+                            brightness: brightness,
+                            roomDim: roomDim)
                         paintJHook(
                             gc,
                             centerX: rightX,
@@ -541,7 +552,8 @@ struct PegboardShelfPlugin: ShelfPlugin {
                             stemLength: stemLength,
                             boardColor: boardColor,
                             localNeon: rightNeon,
-                            brightness: brightness)
+                            brightness: brightness,
+                            roomDim: roomDim)
                     }
                 }
             }
@@ -564,7 +576,8 @@ struct PegboardShelfPlugin: ShelfPlugin {
         stemLength: CGFloat,
         boardColor: BoardColor,
         localNeon: Color,
-        brightness: Double
+        brightness: Double,
+        roomDim: Double
     ) {
         let lipWidth: CGFloat = 7
         let stemWidth: CGFloat = 3.6
@@ -637,8 +650,8 @@ struct PegboardShelfPlugin: ShelfPlugin {
             }
 
         case .white:
-            let dimShift = 0.08 * brightness
-            let coolShift = 0.015 * brightness
+            let dimShift = 0.08 * roomDim
+            let coolShift = 0.015 * roomDim
             let outlineColor = Color(red: 0.45, green: 0.48, blue: 0.55).opacity(0.45)
             let stemColor = Color(
                 red: max(0, 0xDC / 255.0 - dimShift - coolShift),
@@ -680,7 +693,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
                 gc.stroke(stemPath, with: .color(outlineColor), lineWidth: 0.5)
             }
 
-            // 3. ジャケット下端へlip分重なるマット白前唇 (#ECEEF2 -> #CFD4DE、点灯時は微かに柔らかくクール寄り) + クールグレー縁取り
+            // 3. ジャケット下端へlip分重なるマット白前唇 (#ECEEF2 -> #CFD4DE、壁面減光時は微かに柔らかくクール寄り) + クールグレー縁取り
             let lipPath = Path(roundedRect: lipRect, cornerRadius: 1.4)
             gc.fill(
                 lipPath,
@@ -697,7 +710,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
                     y: lipRect.minY + 0.35,
                     width: lipRect.width - 1.6,
                     height: 0.9)),
-                with: .color(.white.opacity(0.85 - 0.15 * brightness)))
+                with: .color(.white.opacity(0.85 - 0.15 * roomDim)))
 
             // 5. 点灯時の局所ゾーンネオン下縁反射
             if brightness > 0 {
@@ -732,6 +745,14 @@ struct PegboardShelfPlugin: ShelfPlugin {
         min(1, max(0, values[Param.glowSpread]?.number ?? Self.defaultGlowSpread))
     }
 
+    private func resolvedRoomDim(context: ShelfStructureContext) -> Double {
+        Self.resolvedRoomDim(values: context.values)
+    }
+
+    private static func resolvedRoomDim(values: [String: PluginParameterValue]) -> Double {
+        min(1, max(0, values[Param.roomDim]?.number ?? Self.defaultRoomDim))
+    }
+
     private func resolvedHoleSize(values: [String: PluginParameterValue]) -> CGFloat {
         min(10, max(4, CGFloat(values[Param.holeSize]?.number ?? Self.defaultHoleSize)))
     }
@@ -749,6 +770,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
         neon: NeonColor,
         brightness: Double,
         spread: Double,
+        roomDim: Double,
         holeSize: CGFloat,
         hookLip: CGFloat,
         columns: Int,
@@ -756,7 +778,7 @@ struct PegboardShelfPlugin: ShelfPlugin {
     ) {
         guard !Self.didLogApplied else { return }
         Self.didLogApplied = true
-        Self.logger.notice("pegboard-shelf applied: board=\(boardColor.rawValue, privacy: .public) neon=\(neon.rawValue, privacy: .public) brightness=\(brightness, privacy: .public) spread=\(spread, privacy: .public) holeSize=\(holeSize, privacy: .public) hookLip=\(hookLip, privacy: .public) grid=\(columns, privacy: .public)x\(rows, privacy: .public)")
+        Self.logger.notice("pegboard-shelf applied: board=\(boardColor.rawValue, privacy: .public) neon=\(neon.rawValue, privacy: .public) brightness=\(brightness, privacy: .public) spread=\(spread, privacy: .public) roomDim=\(roomDim, privacy: .public) holeSize=\(holeSize, privacy: .public) hookLip=\(hookLip, privacy: .public) grid=\(columns, privacy: .public)x\(rows, privacy: .public)")
     }
 }
 
@@ -774,6 +796,7 @@ private struct PegboardBackdropView: View {
     let neon: PegboardShelfPlugin.NeonColor
     let brightness: Double
     let spread: Double
+    let roomDim: Double
     let holeSize: CGFloat
     let wallIsDark: Bool
 
@@ -798,6 +821,7 @@ private struct PegboardBackdropView: View {
             neonRGB3: zones.2,
             brightness: brightness,
             spread: spread,
+            roomDim: roomDim,
             wallIsDark: wallIsDark,
             boardIsWhite: boardColor == .white
         )
@@ -825,16 +849,19 @@ private struct PegboardBackdropView: View {
     private func fallbackBackdrop(geo: PegboardShelfPlugin.PegboardGeometry) -> some View {
         let localNeon = neon.sampledVividColor(normalizedX: 0.5, normalizedY: 0.5)
         let boardFill: Color = if boardColor == .white {
-            brightness > 0.001
-                ? Color(red: 0.83, green: 0.84, blue: 0.87)
+            roomDim > 0.001
+                ? Color(
+                    red: 0.92 - 0.09 * roomDim,
+                    green: 0.92 - 0.08 * roomDim,
+                    blue: 0.91 - 0.04 * roomDim)
                 : Color(red: 0.92, green: 0.92, blue: 0.91)
         } else {
             Color(red: 0.05, green: 0.055, blue: 0.07)
         }
         ZStack {
-            if brightness > 0.001 {
+            if roomDim > 0.001 {
                 Color.black
-                    .opacity(0.62 * brightness)
+                    .opacity(0.75 * roomDim)
             }
             RoundedRectangle(cornerRadius: PegboardShelfPlugin.boardCornerRadius)
                 .fill(boardFill)
