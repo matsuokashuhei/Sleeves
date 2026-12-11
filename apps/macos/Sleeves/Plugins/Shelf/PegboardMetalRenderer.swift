@@ -2,13 +2,13 @@
 //  PegboardMetalRenderer.swift
 //  Sleeves
 //
-//  ペグボードプラグイン用の Apple Metal リニアHDR 4パスコンピュートパイプライン。
-//  - Pass 1 (pegboardWallDimKernel): 壁面減光＋ボード浮き影マスク (.multiply 用)
-//  - Pass 2 (pegboardSceneHDRKernel): C²滑らかな壁面ネオン散乱 + マット黒/白スチール板 +
+//  ペグボードプラグイン用の Apple Metal リニアHDR 4パスコンピュートパイプライン（透明背景専用）。
+//  - Pass 1 (pegboardWallDimKernel): ボード浮き影マスク（丸角フェザー付き premultiplied RGBA）
+//  - Pass 2 (pegboardSceneHDRKernel): C²滑らかなネオンオーラ散乱 + マット黒/白スチール板 +
 //            O(1) 穿孔穴SDF + 取付スロット + リニアHDR発光 + ブルーム種
 //  - Pass 3 (bloomDownsampleKernel / bloomUpsampleKernel): 5-mip Jim Jimenez 光学ブルーム
 //  - Pass 4 (pegboardCompositeKernel): AgX Punchy Filmic Neon トーンマップ +
-//            三角PDFディザリング (ゼロ輝度時の1-LSBノイズをガード)
+//            丸角フェザー付き premultiplied RGBA ネオンオーラ + 三角PDFディザリング
 //
 //  MSLソースはSwift文字列として埋め込み、実行時に device.makeLibrary(source:options:) で
 //  コンパイルする (.metalファイルをターゲットに含めないことでMetalToolchain非導入環境でもビルド可能)。
@@ -22,7 +22,7 @@ import os
 // MARK: - ABI-Safe GPU Uniform Structs
 
 /// Pass 1 / Pass 2 共通ユニフォーム。
-/// Swift と MSL の両方で暗黙パディングが一切生じないレイアウト (計144バイト、16バイト整列)。
+/// Swift と MSL の両方で暗黙パディングが一切生じないレイアウト (計128バイト、16バイト整列、パディングなし)。
 private struct MetalNeonParams {
     var canvasSize: SIMD2<Float>   // offset 0,   size 8  (points)
     var pixelSize: SIMD2<Float>    // offset 8,   size 8  (pixels)
@@ -40,12 +40,8 @@ private struct MetalNeonParams {
     var neonRGB3: SIMD4<Float>     // offset 96,  size 16 (.xyz: zone 3 linear HDR)
     var brightness: Float          // offset 112, size 4  (0..1)
     var spread: Float              // offset 116, size 4  (0..1)
-    var wallIsDark: Float          // offset 120, size 4  (0 or 1)
-    var boardIsWhite: Float        // offset 124, size 4  (0 or 1)
-    var roomDim: Float             // offset 128, size 4  (0..1)
-    var transparentWall: Float     // offset 132, size 4  (0 = Wall, 1 = Transparent)
-    var colorPhase: Float          // offset 136, size 4  (0 = static, >0 = cyclic flow phase)
-    var _pad2: Float               // offset 140, size 4  (-> 144B)
+    var boardIsWhite: Float        // offset 120, size 4  (0 or 1)
+    var colorPhase: Float          // offset 124, size 4  (0 = static, >0 = cyclic flow phase, -> 128B)
 }
 
 /// Pass 3 ブルーム用ユニフォーム (16バイト、8バイト整列)。
@@ -58,9 +54,9 @@ private struct BloomParams {
 /// Pass 4 合成・トーンマップ用ユニフォーム (16バイト、4バイト整列)。
 private struct CompositeParams {
     var bloomIntensity: Float      // offset 0,  size 4
-    var transparentWall: Float     // offset 4,  size 4  (0 = Wall, 1 = Transparent)
-    var scale: Float               // offset 8,  size 4  (effective pixels per point)
-    var _pad0: Float = 0           // offset 12, size 4  (-> 16B)
+    var scale: Float               // offset 4,  size 4  (effective pixels per point)
+    var _pad0: Float = 0           // offset 8,  size 4
+    var _pad1: Float = 0           // offset 12, size 4  (-> 16B)
 }
 
 // MARK: - Embedded Metal Shading Language Source
@@ -86,12 +82,8 @@ struct MetalNeonParams {
     float4 neonRGB3;
     float brightness;
     float spread;
-    float wallIsDark;
     float boardIsWhite;
-    float roomDim;
-    float transparentWall;
     float colorPhase;
-    float _pad2;
 };
 
 struct BloomParams {
@@ -102,9 +94,9 @@ struct BloomParams {
 
 struct CompositeParams {
     float bloomIntensity;
-    float transparentWall;
     float scale;
     float _pad0;
+    float _pad1;
 };
 
 // MARK: - Hash & Noise
@@ -287,7 +279,7 @@ static inline float backlitWallRadiance(float2 pt, constant MetalNeonParams& u) 
     return max(0.38, stripGlow * smoothFlow * cornerSoft * diodeMicro);
 }
 
-// MARK: - Pass 1: Wall Dimming & Physical Board Shadow Mask (.multiply over WallPlugin)
+// MARK: - Pass 1: Physical Board Elevation Drop Shadow (Feathered Premultiplied Alpha)
 
 kernel void pegboardWallDimKernel(
     texture2d<half, access::write> dimOut [[texture(0)]],
@@ -304,29 +296,13 @@ kernel void pegboardWallDimKernel(
     float dShadow = sdRoundedBox(pt - shadowCenter, bHalf + float2(0.5, 0.5), u.cornerRadius + 1.5);
     float boardShadow = 1.0 - 0.68 * exp(-max(0.0, dShadow) / 6.0);
 
-    if (u.transparentWall > 0.5) {
-        float2 winHalf = u.canvasSize * 0.5;
-        float2 pWin = pt - winHalf;
-        float featherR = min(min(winHalf.x, winHalf.y) * 0.45, 28.0);
-        float dInsideWin = -sdRoundedBox(pWin, winHalf, featherR);
-        float edgeFeather = smoothstep(0.0, 10.0, max(0.0, dInsideWin));
-        float shadowAlpha = clamp((1.0 - boardShadow) * edgeFeather, 0.0, 0.72);
-        dimOut.write(half4(0.0h, 0.0h, 0.0h, half(shadowAlpha)), gid);
-        return;
-    }
-
-    float dBoard = sdRoundedBox(pt - bCenter, bHalf, u.cornerRadius);
-
-    float targetDim = mix(0.08, 0.22, u.wallIsDark);
-    float outerFade = mix(0.42, 1.0, exp(-max(0.0, dBoard) / (22.0 + 30.0 * u.spread)));
-    float darkFloor = clamp(targetDim * outerFade, 0.015, 1.0);
-    float clampedRoomDim = clamp(u.roomDim, 0.0, 1.0);
-    float roomDimMask = (clampedRoomDim <= 0.001)
-        ? 1.0
-        : mix(1.0, darkFloor, pow(clampedRoomDim, 1.15));
-
-    float finalDim = clamp(roomDimMask * boardShadow, 0.015, 1.0);
-    dimOut.write(half4(half3(finalDim), 1.0h), gid);
+    float2 winHalf = u.canvasSize * 0.5;
+    float2 pWin = pt - winHalf;
+    float featherR = min(min(winHalf.x, winHalf.y) * 0.45, 28.0);
+    float dInsideWin = -sdRoundedBox(pWin, winHalf, featherR);
+    float edgeFeather = smoothstep(0.0, 10.0, max(0.0, dInsideWin));
+    float shadowAlpha = clamp((1.0 - boardShadow) * edgeFeather, 0.0, 0.72);
+    dimOut.write(half4(0.0h, 0.0h, 0.0h, half(shadowAlpha)), gid);
 }
 
 // MARK: - Pass 2: Linear HDR Scene & Calibrated Bloom Source
@@ -377,18 +353,16 @@ kernel void pegboardSceneHDRKernel(
         float radiance = wallGain * (4.8 * gapEscape + 1.12 * wallFlood);
         wallHDR = neonRGB * radiance;
 
-        if (u.transparentWall > 0.5) {
-            float availMargin = max(
-                2.0,
-                min(
-                    min(u.boardMin.x, u.canvasSize.x - (u.boardMin.x + u.boardSize.x)),
-                    min(u.boardMin.y, u.canvasSize.y - (u.boardMin.y + u.boardSize.y))
-                )
-            );
-            float normOut = clamp(1.0 - dOut / max(availMargin - 1.5, 1.0), 0.0, 1.0);
-            float auraEnvelope = (normOut <= 0.0001) ? 0.0 : pow(normOut, 1.85);
-            wallHDR *= auraEnvelope;
-        }
+        float availMargin = max(
+            2.0,
+            min(
+                min(u.boardMin.x, u.canvasSize.x - (u.boardMin.x + u.boardSize.x)),
+                min(u.boardMin.y, u.canvasSize.y - (u.boardMin.y + u.boardSize.y))
+            )
+        );
+        float normOut = clamp(1.0 - dOut / max(availMargin - 1.5, 1.0), 0.0, 1.0);
+        float auraEnvelope = (normOut <= 0.0001) ? 0.0 : pow(normOut, 1.85);
+        wallHDR *= auraEnvelope;
 
         if (dBoard > -0.8 && dBoard < 7.0) {
             float gapMask = smoothstep(-0.6, 0.5, dBoard) * exp(-max(0.0, dBoard) / 2.2);
@@ -424,8 +398,8 @@ kernel void pegboardSceneHDRKernel(
             boardHDR = steelBase;
         } else {
             // Matte powder-coated white architectural pegboard (IKEA SKADIS-style)
-            float clampedRoomDim = clamp(u.roomDim, 0.0, 1.0);
-            float dimFactor = mix(1.85, 1.18, clampedRoomDim);
+            float litBlend = smoothstep(0.0, 0.45, u.brightness);
+            float dimFactor = mix(1.80, 1.38, litBlend);
             float2 centered = uvBoard - float2(0.5, 0.42);
             float dome = 1.0 + 0.12 * (1.0 - uvBoard.y) - 0.14 * dot(centered, centered);
             float satinDiag = (uvBoard.x * 0.72 + uvBoard.y * 0.58 - 0.45) / 0.28;
@@ -438,7 +412,7 @@ kernel void pegboardSceneHDRKernel(
 
             float outerFresnel = exp(-edgeDist / 1.4);
             float outerBounce = exp(-edgeDist / (20.0 + 16.0 * u.spread));
-            whiteBase += float3(0.24) * topCatch * mix(1.0, 0.45, clampedRoomDim);
+            whiteBase += float3(0.24) * topCatch * mix(1.0, 0.55, litBlend);
             whiteBase += neonRGB * (u.brightness * 0.85 * outerFresnel);
             whiteBase += neonRGB * (u.brightness * 0.24 * outerBounce);
 
@@ -636,28 +610,24 @@ kernel void pegboardCompositeKernel(
     // Triangular-PDF dithering (+/- 0.5 LSB) eliminates 8-bit banding, guarded against pure black speckle
     float dither = (hash21(float2(gid)) + hash21(float2(gid) + float2(13.7, 29.3)) - 1.0) / 255.0;
 
-    // 1. Wall neon light (hyper-saturated electric neon scatter + smooth optical edge bloom)
+    // 1. Feathered premultiplied RGBA neon aura (hyper-saturated electric neon scatter + smooth optical edge bloom)
     float3 wallLinear = float3(wallHDRTex.read(gid).rgb) + bloomHDR * 0.40;
     float3 wallMapped = neonFilmicTonemap(wallLinear);
     float wallDitherMask = step(0.0005, max(wallMapped.r, max(wallMapped.g, wallMapped.b)));
     float3 wallTone = clamp(wallMapped + dither * wallDitherMask, 0.0, 1.0);
-    if (c.transparentWall > 0.5) {
-        float2 winSize = float2(float(wallNeonOut.get_width()), float(wallNeonOut.get_height()));
-        float2 winHalf = winSize * 0.5;
-        float2 pWin = (float2(gid) + 0.5) - winHalf;
-        float scalePx = max(c.scale, 1.0);
-        float featherR = min(min(winHalf.x, winHalf.y) * 0.45, 30.0 * scalePx);
-        float dInsideWin = -sdRoundedBox(pWin, winHalf, featherR);
-        float edgeFeather = smoothstep(0.0, 20.0 * scalePx, max(0.0, dInsideWin));
-        edgeFeather = edgeFeather * edgeFeather;
-        float3 featheredTone = wallTone * edgeFeather;
-        float peak = max(featheredTone.r, max(featheredTone.g, featheredTone.b));
-        float neonAlpha = (peak <= 0.0005) ? 0.0 : clamp(pow(peak, 0.88), 0.0, 1.0);
-        float3 premulRGB = min(featheredTone, float3(neonAlpha));
-        wallNeonOut.write(half4(half3(premulRGB), half(neonAlpha)), gid);
-    } else {
-        wallNeonOut.write(half4(half3(wallTone), 1.0h), gid);
-    }
+    float2 winSize = float2(float(wallNeonOut.get_width()), float(wallNeonOut.get_height()));
+    float2 winHalf = winSize * 0.5;
+    float2 pWin = (float2(gid) + 0.5) - winHalf;
+    float scalePx = max(c.scale, 1.0);
+    float featherR = min(min(winHalf.x, winHalf.y) * 0.45, 30.0 * scalePx);
+    float dInsideWin = -sdRoundedBox(pWin, winHalf, featherR);
+    float edgeFeather = smoothstep(0.0, 20.0 * scalePx, max(0.0, dInsideWin));
+    edgeFeather = edgeFeather * edgeFeather;
+    float3 featheredTone = wallTone * edgeFeather;
+    float peak = max(featheredTone.r, max(featheredTone.g, featheredTone.b));
+    float neonAlpha = (peak <= 0.0005) ? 0.0 : clamp(pow(max(1e-5, peak), 0.88), 0.0, 1.0);
+    float3 premulRGB = min(featheredTone, float3(neonAlpha));
+    wallNeonOut.write(half4(half3(premulRGB), half(neonAlpha)), gid);
 
     // 2. Matte black/white steel pegboard + blazing HDR holes + crisp tight optical diffraction bloom
     half4 boardSample = boardHDRTex.read(gid);
@@ -699,10 +669,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let neonRGB3: SIMD3<Float>
         let brightness: Double
         let spread: Double
-        let roomDim: Double
-        let wallIsDark: Bool
         let boardIsWhite: Bool
-        let transparentWall: Bool
         let colorPhase: Double
 
         init(
@@ -720,10 +687,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             neonRGB3: SIMD3<Float>,
             brightness: Double,
             spread: Double,
-            roomDim: Double,
-            wallIsDark: Bool,
             boardIsWhite: Bool,
-            transparentWall: Bool,
             colorPhase: Double = 0.0
         ) {
             self.canvasSize = canvasSize
@@ -740,10 +704,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             self.neonRGB3 = neonRGB3
             self.brightness = brightness
             self.spread = spread
-            self.roomDim = roomDim
-            self.wallIsDark = wallIsDark
             self.boardIsWhite = boardIsWhite
-            self.transparentWall = transparentWall
             self.colorPhase = colorPhase
         }
     }
@@ -753,7 +714,6 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let wallNeon: CGImage
         let boardFinal: CGImage
         let scale: CGFloat
-        let isTransparentWall: Bool
     }
 
     private struct Pipeline {
@@ -786,10 +746,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let neon3R: Int, neon3G: Int, neon3B: Int
         let brightnessQ: Int
         let spreadQ: Int
-        let roomDimQ: Int
-        let wallIsDark: Bool
         let boardIsWhite: Bool
-        let transparentWall: Bool
         let colorPhaseQ: Int
     }
 
@@ -883,7 +840,6 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let pixelW = max(1, min(Int(Self.maxTextureDimension), Int((request.canvasSize.width * effectiveScale).rounded())))
         let pixelH = max(1, min(Int(Self.maxTextureDimension), Int((request.canvasSize.height * effectiveScale).rounded())))
 
-        let clampedRoomDim = min(1.0, max(0.0, request.roomDim))
         let colorPhaseQ: Int
         let shaderColorPhase: Float
         if request.colorPhase <= 0.0001 {
@@ -924,10 +880,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             neon3B: Int((request.neonRGB3.z * 1000).rounded()),
             brightnessQ: Int((request.brightness * 1000).rounded()),
             spreadQ: Int((request.spread * 1000).rounded()),
-            roomDimQ: Int((clampedRoomDim * 1000).rounded()),
-            wallIsDark: request.wallIsDark,
             boardIsWhite: request.boardIsWhite,
-            transparentWall: request.transparentWall,
             colorPhaseQ: colorPhaseQ
         )
 
@@ -960,12 +913,8 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             neonRGB3: SIMD4<Float>(request.neonRGB3.x, request.neonRGB3.y, request.neonRGB3.z, 0),
             brightness: Float(request.brightness),
             spread: Float(request.spread),
-            wallIsDark: request.wallIsDark ? 1.0 : 0.0,
             boardIsWhite: request.boardIsWhite ? 1.0 : 0.0,
-            roomDim: Float(clampedRoomDim),
-            transparentWall: request.transparentWall ? 1.0 : 0.0,
-            colorPhase: shaderColorPhase,
-            _pad2: 0
+            colorPhase: shaderColorPhase
         )
 
         guard let layers = executeGPU(
@@ -974,8 +923,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             params: params,
             pixelW: pixelW,
             pixelH: pixelH,
-            effectiveScale: effectiveScale,
-            transparentWall: request.transparentWall
+            effectiveScale: effectiveScale
         ) else {
             return nil
         }
@@ -999,12 +947,10 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         let msStr = String(format: "%.2f", elapsedMs)
         let scaleStr = String(format: "%.2f", effectiveScale)
         let boardLabel = request.boardIsWhite ? "white" : "black"
-        let bgLabel = request.transparentWall ? "transparent" : "wall"
-        let roomDimStr = String(format: "%.2f", clampedRoomDim)
         if isFirst {
-            Self.logger.notice("pegboard Metal first render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) bg=\(bgLabel, privacy: .public) roomDim=\(roomDimStr, privacy: .public) timeMs=\(msStr, privacy: .public)")
+            Self.logger.notice("pegboard Metal first render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) timeMs=\(msStr, privacy: .public)")
         } else {
-            Self.logger.debug("pegboard Metal render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) bg=\(bgLabel, privacy: .public) roomDim=\(roomDimStr, privacy: .public) timeMs=\(msStr, privacy: .public)")
+            Self.logger.debug("pegboard Metal render: \(pixelW, privacy: .public)x\(pixelH, privacy: .public) scale=\(scaleStr, privacy: .public) board=\(boardLabel, privacy: .public) timeMs=\(msStr, privacy: .public)")
         }
 
         return layers
@@ -1018,8 +964,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         params: MetalNeonParams,
         pixelW: Int,
         pixelH: Int,
-        effectiveScale: CGFloat,
-        transparentWall: Bool
+        effectiveScale: CGFloat
     ) -> RenderedLayers? {
         let readbackStorageMode: MTLStorageMode = pipeline.device.hasUnifiedMemory ? .shared : .managed
 
@@ -1067,7 +1012,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
 
         var u = params
 
-        // Pass 1: Wall Dimming & Board Shadow
+        // Pass 1: Board Elevation Drop Shadow (Premultiplied Alpha)
         enc.setTexture(wallDimTex, index: 0)
         enc.setBytes(&u, length: MemoryLayout<MetalNeonParams>.stride, index: 0)
         dispatch(enc, pipe: pipeline.wallDimPipe, w: pixelW, h: pixelH)
@@ -1115,7 +1060,6 @@ final class PegboardMetalRenderer: @unchecked Sendable {
         // Pass 4: AgX Punchy Filmic Tone Mapping + Guarded Dithering
         var cp = CompositeParams(
             bloomIntensity: 0.11 + 0.10 * params.spread,
-            transparentWall: params.transparentWall,
             scale: params.scale
         )
         enc.setTexture(wallHDRTex, index: 0)
@@ -1148,8 +1092,8 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             return nil
         }
 
-        guard let wallDim = makeCGImage(from: wallDimTex, colorSpace: colorSpace, premultiplied: transparentWall),
-              let wallNeon = makeCGImage(from: wallNeonTex, colorSpace: colorSpace, premultiplied: transparentWall),
+        guard let wallDim = makeCGImage(from: wallDimTex, colorSpace: colorSpace, premultiplied: true),
+              let wallNeon = makeCGImage(from: wallNeonTex, colorSpace: colorSpace, premultiplied: true),
               let boardFinal = makeCGImage(from: boardFinalTex, colorSpace: colorSpace, premultiplied: true)
         else {
             Self.logger.error("pegboard Metal CGImage conversion failed for \(pixelW, privacy: .public)x\(pixelH, privacy: .public)")
@@ -1160,8 +1104,7 @@ final class PegboardMetalRenderer: @unchecked Sendable {
             wallDim: wallDim,
             wallNeon: wallNeon,
             boardFinal: boardFinal,
-            scale: effectiveScale,
-            isTransparentWall: transparentWall
+            scale: effectiveScale
         )
     }
 

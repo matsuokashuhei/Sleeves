@@ -1323,60 +1323,6 @@ struct ShelfSettingsTests {
         }
     }
 
-    @Test func pegboardRoomDimRoundTripsThroughJSON() throws {
-        for roomDim in [0.0, 0.35, 0.45, 1.0] {
-            let original = ShelfSettings(
-                columns: 3,
-                rows: 2,
-                artworkSize: .l,
-                shelfStyle: .pegboard,
-                plugins: [
-                    "pegboard-shelf": PluginState(
-                        enabled: true,
-                        values: [
-                            "board-color": .string("white"),
-                            "neon-color": .string("electric-blue"),
-                            "neon-brightness": .number(0.88),
-                            "glow-spread": .number(0.0),
-                            "room-dim": .number(roomDim),
-                        ]
-                    )
-                ]
-            )
-            let data = try JSONEncoder().encode(original)
-            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
-            #expect(decoded == original)
-            #expect(decoded.plugins["pegboard-shelf"]?.values["room-dim"] == .number(roomDim))
-        }
-    }
-
-    @Test func pegboardBackgroundRoundTripsThroughJSON() throws {
-        for background in ["wall", "transparent"] {
-            let original = ShelfSettings(
-                columns: 3,
-                rows: 2,
-                artworkSize: .l,
-                shelfStyle: .pegboard,
-                plugins: [
-                    "pegboard-shelf": PluginState(
-                        enabled: true,
-                        values: [
-                            "board-color": .string("black"),
-                            "background": .string(background),
-                            "neon-color": .string("electric-blue"),
-                            "neon-brightness": .number(0.88),
-                            "glow-spread": .number(0.70),
-                        ]
-                    )
-                ]
-            )
-            let data = try JSONEncoder().encode(original)
-            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
-            #expect(decoded == original)
-            #expect(decoded.plugins["pegboard-shelf"]?.values["background"] == .string(background))
-        }
-    }
-
     @Test func pegboardNeonMotionAndNowPlayingRoundTripThroughJSON() throws {
         for motion in ["static", "flicker", "breathe", "flow"] {
             let original = ShelfSettings(
@@ -1389,7 +1335,6 @@ struct ShelfSettingsTests {
                         enabled: true,
                         values: [
                             "board-color": .string("black"),
-                            "background": .string("wall"),
                             "neon-color": .string("now-playing"),
                             "neon-motion": .string(motion),
                             "neon-brightness": .number(0.88),
