@@ -908,6 +908,8 @@ struct ClotheslineShelfPlugin: ShelfPlugin {
             "ledge-shelf",
             "rack-shelf",
             "pegboard-shelf",
+            "modular-rack",
+            "slat-wall",
         ]
         let relevant = settings.plugins
             .filter { !ignored.contains($0.key) }

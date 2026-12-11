@@ -1391,6 +1391,84 @@ struct ShelfSettingsTests {
         }
     }
 
+    @Test func modularShelfStyleRoundTripsThroughJSON() throws {
+        #expect(ShelfSettings.ShelfStyle.modular.rawValue == "modular")
+        #expect(ShelfSettings.ShelfStyle.modular.label == "Modular Rack")
+
+        let cases: [(panel: String, frame: String)] = [
+            ("pure-white", "chrome"),
+            ("graphite", "black-chrome"),
+            ("open", "brass"),
+        ]
+        for pair in cases {
+            let original = ShelfSettings(
+                columns: 4,
+                rows: 2,
+                artworkSize: .m,
+                shelfStyle: .modular,
+                plugins: [
+                    "modular-rack": PluginState(
+                        enabled: true,
+                        values: [
+                            "modular-panel": .string(pair.panel),
+                            "modular-frame": .string(pair.frame),
+                            "modular-depth": .number(0.65),
+                            "modular-feet": .number(0.70),
+                        ]
+                    )
+                ]
+            )
+            let data = try JSONEncoder().encode(original)
+            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+            #expect(decoded == original)
+            #expect(decoded.shelfStyle == .modular)
+            #expect(decoded.plugins["modular-rack"]?.values["modular-panel"] == .string(pair.panel))
+            #expect(decoded.plugins["modular-rack"]?.values["modular-frame"] == .string(pair.frame))
+            #expect(decoded.plugins["modular-rack"]?.values["modular-depth"] == .number(0.65))
+            #expect(decoded.plugins["modular-rack"]?.values["modular-feet"] == .number(0.70))
+        }
+    }
+
+    @Test func slatWallShelfStyleRoundTripsThroughJSON() throws {
+        #expect(ShelfSettings.ShelfStyle.slatWall.rawValue == "slat-wall")
+        #expect(ShelfSettings.ShelfStyle.slatWall.label == "Slat Wall")
+
+        let cases: [(wood: String, lip: String, tone: String)] = [
+            ("oak", "black", "warm"),
+            ("walnut", "brass", "amber"),
+            ("pine", "aluminum", "neutral"),
+        ]
+        for combo in cases {
+            let original = ShelfSettings(
+                columns: 3,
+                rows: 2,
+                artworkSize: .l,
+                shelfStyle: .slatWall,
+                plugins: [
+                    "slat-wall": PluginState(
+                        enabled: true,
+                        values: [
+                            "slat-wood": .string(combo.wood),
+                            "slat-lip": .string(combo.lip),
+                            "slat-light-tone": .string(combo.tone),
+                            "slat-density": .number(0.50),
+                            "slat-light": .number(0.75),
+                        ]
+                    )
+                ]
+            )
+            let data = try JSONEncoder().encode(original)
+            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+            #expect(decoded == original)
+            #expect(decoded.shelfStyle == .slatWall)
+            #expect(decoded.plugins["slat-wall"]?.values["slat-wood"] == .string(combo.wood))
+            #expect(decoded.plugins["slat-wall"]?.values["slat-lip"] == .string(combo.lip))
+            #expect(decoded.plugins["slat-wall"]?.values["slat-light-tone"] == .string(combo.tone))
+            #expect(decoded.plugins["slat-wall"]?.values["slat-density"] == .number(0.50))
+            #expect(decoded.plugins["slat-wall"]?.values["slat-light"] == .number(0.75))
+        }
+    }
+
     @Test func unknownShelfStyleFallsBackToStore() throws {
         for rawStyle in ["future-whimsical-shelf", "unknown", ""] {
             let json = #"{"columns":3,"rows":2,"artworkSize":"l","shelfStyle":"\#(rawStyle)"}"#
