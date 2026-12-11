@@ -8,6 +8,7 @@
 //  ShelfEffectSettings、合成点はShelfView.swiftのAlbumSlotView。
 //
 
+import AppKit
 import SwiftUI
 import os
 
@@ -147,6 +148,42 @@ struct ShelfPluginContext {
     let gridColumns: Int
     /// グリッドの行数(1以上)。全セル中心の列挙に使う
     let gridRows: Int
+    /// このセルに配置されているメディアエントリ(任意)。
+    /// 作品ごとのメタデータやIDに依存する装飾に使う
+    let entry: MediaEntry?
+    /// 共有スナップショット(ShelfShareView / ImageRenderer)描画中か。
+    /// true のときは連続アニメーション等を抑止して静的に描く
+    let isSnapshot: Bool
+    /// ロード済みジャケット画像(未ロード/プレースホルダ時はnil)。
+    /// GPUメッシュ変形等でロード完了判定やテクスチャキャッシュ識別子に使う
+    let artwork: NSImage?
+    /// シェルフ全体の設定(任意)。他プラグイン有効状態からテクスチャキャッシュの
+    /// フィンガープリントを算出する等、セル単位フックでの参照に使う
+    let settings: ShelfSettings?
+
+    init(
+        cellSize: CGFloat,
+        cellIndex: Int,
+        values: [String: PluginParameterValue],
+        cellCenter: CGPoint,
+        gridColumns: Int,
+        gridRows: Int,
+        entry: MediaEntry? = nil,
+        isSnapshot: Bool = false,
+        artwork: NSImage? = nil,
+        settings: ShelfSettings? = nil
+    ) {
+        self.cellSize = cellSize
+        self.cellIndex = cellIndex
+        self.values = values
+        self.cellCenter = cellCenter
+        self.gridColumns = gridColumns
+        self.gridRows = gridRows
+        self.entry = entry
+        self.isSnapshot = isSnapshot
+        self.artwork = artwork
+        self.settings = settings
+    }
 
     /// 数値パラメータ。未設定/型違いはfallback
     func number(_ id: String, default fallback: Double = 0) -> Double {
@@ -198,6 +235,51 @@ struct ShelfStructureContext {
     /// values を使い、こちらは他プラグインの状態を読むためだけに使う
     /// (例: ambient-light が選択中の壁の AgingProfile を引く)
     let settings: ShelfSettings
+    /// 表示スロットごとのメディアエントリ配列(行優先・空きスロットはnil)。
+    /// 空きスロットと占有スロットで構造描画を変えたいプラグイン向け
+    let slotEntries: [MediaEntry?]
+    /// 共有スナップショット(ShelfShareView / ImageRenderer)描画中か。
+    /// true のときは連続アニメーション等を抑止して静的に描く
+    let isSnapshot: Bool
+
+    init(
+        cellSize: CGFloat,
+        gridColumns: Int,
+        gridRows: Int,
+        columnSpacing: CGFloat,
+        rowSpacing: CGFloat,
+        edgePadding: CGFloat,
+        topPadding: CGFloat,
+        bottomPadding: CGFloat,
+        values: [String: PluginParameterValue],
+        settings: ShelfSettings,
+        slotEntries: [MediaEntry?] = [],
+        isSnapshot: Bool = false
+    ) {
+        self.cellSize = cellSize
+        self.gridColumns = gridColumns
+        self.gridRows = gridRows
+        self.columnSpacing = columnSpacing
+        self.rowSpacing = rowSpacing
+        self.edgePadding = edgePadding
+        self.topPadding = topPadding
+        self.bottomPadding = bottomPadding
+        self.values = values
+        self.settings = settings
+        self.slotEntries = slotEntries
+        self.isSnapshot = isSnapshot
+    }
+
+    /// 指定スロットのメディアエントリを返す(範囲外・空きスロットはnil)
+    func entry(at slot: Int) -> MediaEntry? {
+        guard slot >= 0 && slot < slotEntries.count else { return nil }
+        return slotEntries[slot]
+    }
+
+    /// 指定スロットにレコードが配置されているか
+    func isSlotOccupied(_ slot: Int) -> Bool {
+        entry(at: slot) != nil
+    }
 
     /// 数値パラメータ。未設定/型違いはfallback
     func number(_ id: String, default fallback: Double = 0) -> Double {
@@ -372,6 +454,10 @@ protocol ShelfPlugin {
     /// GlassBackgroundView をスキップする
     func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool
 
+    /// 共有スナップショット(ShelfShareView)の透かし文字色を暗背景向け(淡色)にするか(既定false)。
+    /// suppressWallBackdrop が true のときは WallPlugin / AmbientLightPlugin の宣言を除外して評価する
+    func prefersDarkWatermark(context: ShelfStructureContext) -> Bool
+
     /// 設定画面で指定パラメータの操作UIを有効にするか(既定true)。
     /// values はこのプラグインの spec 解決済み値マップ。
     /// プラグイン自体は有効でも他パラメータの選択状態により意味を持たない
@@ -408,6 +494,7 @@ extension ShelfPlugin {
     ) -> CGSize { .zero }
     func shelfTransparentRegions(context: ShelfStructureContext) -> [CGRect] { [] }
     func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool { false }
+    func prefersDarkWatermark(context: ShelfStructureContext) -> Bool { false }
     func isParameterEnabled(
         _ paramID: String,
         values: [String: PluginParameterValue]
@@ -440,8 +527,9 @@ enum ShelfPluginRegistry {
     /// 登録済みプラグイン一覧。ここに足すだけで設定画面・永続化・
     /// セル合成まで全部通る
     static let all: [any ShelfPlugin] = [
-        // 構造系(壁・棚板・レッジ・ラック・ペグボード)は効果系より上に表示するため先頭に置く。
-        // 壁はスタイル非依存、棚板+前柵・レッジ・ラック・ペグボードはshelfStyleで排他
+        // 構造系(壁・棚板・レッジ・ラック・ペグボード・物干しロープ)は
+        // 効果系より上に表示するため先頭に置く。
+        // 壁はスタイル非依存、各構造プラグインはshelfStyleで排他
         WallPlugin(),
         // 照明レイヤー(暖色被せ・周辺減光)は壁backdropの直上に重ねる
         // ためWallPluginの直後に置く
@@ -450,6 +538,7 @@ enum ShelfPluginRegistry {
         LedgeShelfPlugin(),
         RackShelfPlugin(),
         PegboardShelfPlugin(),
+        ClotheslineShelfPlugin(),
         LeanDepthPlugin(),
         SleeveGlossPlugin(),
         SunFadePlugin(),
@@ -468,7 +557,14 @@ enum ShelfPluginRegistry {
     /// cellIndexはグリッド内の行優先スロット位置(0始まり)で、
     /// セル中心の正規化座標はここで1回だけ計算する
     /// セル描画のたびに呼ばれる軽量な変換(辞書参照+マージ+数式数個)
-    static func resolve(settings: ShelfSettings, cellSize: CGFloat, cellIndex: Int) -> [ResolvedShelfPlugin] {
+    static func resolve(
+        settings: ShelfSettings,
+        cellSize: CGFloat,
+        cellIndex: Int,
+        entry: MediaEntry? = nil,
+        isSnapshot: Bool = false,
+        artwork: NSImage? = nil
+    ) -> [ResolvedShelfPlugin] {
         checkDuplicateIDs()
         // グリッド次元はsettingsから1以上に正規化
         // (設定UIが1以上に制約しているが、手編集値もここで保護する)
@@ -492,7 +588,11 @@ enum ShelfPluginRegistry {
                     values: values,
                     cellCenter: cellCenter,
                     gridColumns: columns,
-                    gridRows: rows
+                    gridRows: rows,
+                    entry: entry,
+                    isSnapshot: isSnapshot,
+                    artwork: artwork,
+                    settings: settings
                 )
             )
         }
@@ -514,7 +614,9 @@ enum ShelfPluginRegistry {
         rowSpacing: CGFloat,
         edgePadding: CGFloat,
         topPadding: CGFloat,
-        bottomPadding: CGFloat
+        bottomPadding: CGFloat,
+        slotEntries: [MediaEntry?] = [],
+        isSnapshot: Bool = false
     ) -> [ResolvedShelfStructure] {
         checkDuplicateIDs()
         return all.compactMap { plugin in
@@ -532,7 +634,9 @@ enum ShelfPluginRegistry {
                     topPadding: topPadding,
                     bottomPadding: bottomPadding,
                     values: values,
-                    settings: settings
+                    settings: settings,
+                    slotEntries: slotEntries,
+                    isSnapshot: isSnapshot
                 )
             )
         }
@@ -596,6 +700,21 @@ enum ShelfPluginRegistry {
     ) -> Bool {
         resolved.contains {
             $0.plugin.suppressesWallBackdrop(context: $0.context)
+        }
+    }
+
+    /// 共有スナップショット(ShelfShareView)の透かし文字色を暗背景向け(淡色)にするか。
+    /// suppressWallBackdrop が true のときは、描画が抑止される
+    /// WallPlugin / AmbientLightPlugin の宣言を除外して評価する
+    static func prefersDarkWatermark(
+        resolved: [ResolvedShelfStructure]
+    ) -> Bool {
+        let suppressWall = suppressesWallBackdrop(resolved: resolved)
+        return resolved.contains { entry in
+            if suppressWall && (entry.plugin is WallPlugin || entry.plugin is AmbientLightPlugin) {
+                return false
+            }
+            return entry.plugin.prefersDarkWatermark(context: entry.context)
         }
     }
 

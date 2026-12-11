@@ -532,6 +532,10 @@ struct PegboardShelfPlugin: ShelfPlugin {
         true
     }
 
+    func prefersDarkWatermark(context: ShelfStructureContext) -> Bool {
+        Self.isDarkBackground(in: context.settings)
+    }
+
     // MARK: - (e) グリッド背面(Metal 4パスHDR浮き影＋ネオンオーラ＋スチール有孔ボード)
 
     func shelfBackdrop(context: ShelfStructureContext) -> AnyView? {

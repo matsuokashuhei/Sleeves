@@ -1351,6 +1351,54 @@ struct ShelfSettingsTests {
         }
     }
 
+    @Test func clotheslineShelfStyleRoundTripsThroughJSON() throws {
+        #expect(ShelfSettings.ShelfStyle.clothesline.rawValue == "clothesline")
+        #expect(ShelfSettings.ShelfStyle.clothesline.label == "Clothesline")
+
+        let cases: [(pins: String, rope: String)] = [
+            ("wood", "hemp"),
+            ("pastel", "white"),
+            ("brass", "wire"),
+        ]
+        for pair in cases {
+            let original = ShelfSettings(
+                columns: 4,
+                rows: 2,
+                artworkSize: .m,
+                shelfStyle: .clothesline,
+                plugins: [
+                    "clothesline-shelf": PluginState(
+                        enabled: true,
+                        values: [
+                            "clothesline-pins": .string(pair.pins),
+                            "clothesline-rope": .string(pair.rope),
+                            "clothesline-breeze": .number(0.60),
+                            "clothesline-wave": .number(0.75),
+                            "clothesline-sag": .number(0.50),
+                        ]
+                    )
+                ]
+            )
+            let data = try JSONEncoder().encode(original)
+            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+            #expect(decoded == original)
+            #expect(decoded.shelfStyle == .clothesline)
+            #expect(decoded.plugins["clothesline-shelf"]?.values["clothesline-pins"] == .string(pair.pins))
+            #expect(decoded.plugins["clothesline-shelf"]?.values["clothesline-rope"] == .string(pair.rope))
+            #expect(decoded.plugins["clothesline-shelf"]?.values["clothesline-breeze"] == .number(0.60))
+            #expect(decoded.plugins["clothesline-shelf"]?.values["clothesline-wave"] == .number(0.75))
+            #expect(decoded.plugins["clothesline-shelf"]?.values["clothesline-sag"] == .number(0.50))
+        }
+    }
+
+    @Test func unknownShelfStyleFallsBackToStore() throws {
+        for rawStyle in ["future-whimsical-shelf", "unknown", ""] {
+            let json = #"{"columns":3,"rows":2,"artworkSize":"l","shelfStyle":"\#(rawStyle)"}"#
+            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: Data(json.utf8))
+            #expect(decoded.shelfStyle == .store)
+        }
+    }
+
     @Test func pluginChoiceGradientIconEquatability() {
         typealias Icon = PluginParameterSpec.Options.Choice.Icon
         let cyberA = Icon.gradient([
