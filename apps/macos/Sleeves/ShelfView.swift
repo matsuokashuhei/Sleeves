@@ -573,6 +573,10 @@ struct ShelfView: View {
         let notchRegions: [CGRect] = clamped
             ? [] : ShelfPluginRegistry.transparentRegions(
                 resolved: resolvedShelf)
+        // 構造プラグインが壁・アンビエントライト・ガラス背景の抑止を
+        // 要求しているか(例: PegboardのTransparent背景)
+        let suppressWall = ShelfPluginRegistry.suppressesWallBackdrop(
+            resolved: resolvedShelf)
 
         // ウィンドウはwindowResizability(.contentSize)なので、
         // この固定フレームがそのままmin=maxのウィンドウサイズになる
@@ -643,8 +647,11 @@ struct ShelfView: View {
         // 前面オーバーレイはallowsHitTesting(false)が必須 — 再生タップ・
         // D&D・右クリックメニュー・ドロップゾーンを潰さないため
         .background {
-            let backdrops = resolvedShelf.compactMap {
-                $0.plugin.shelfBackdrop(context: $0.context)
+            let backdrops = resolvedShelf.compactMap { entry -> AnyView? in
+                if suppressWall && (entry.plugin is WallPlugin || entry.plugin is AmbientLightPlugin) {
+                    return nil
+                }
+                return entry.plugin.shelfBackdrop(context: entry.context)
             }
             ZStack {
                 ForEach(backdrops.indices, id: \.self) { backdrops[$0] }
@@ -782,10 +789,17 @@ struct ShelfView: View {
         .background {
             // ignoresSafeAreaでタイトルバー帯の下までガラスを伸ばす。
             // ガラス(NSVisualEffectView)も同じ切り欠きでクリップ
-            // しないと、抜いた領域が曇りガラスとして残って透けない
-            GlassBackgroundView()
-                .ignoresSafeArea()
-                .clipShape(WindowNotchShape(regions: notchRegions))
+            // しないと、抜いた領域が曇りガラスとして残って透けない。
+            // suppressWall時はガラスを省き、代わりに透明ヒットテスト面を敷いて
+            // 空きスロット・余白のクリックとホバーを受け止める
+            if suppressWall {
+                TransparentHitBackgroundView()
+                    .ignoresSafeArea()
+            } else {
+                GlassBackgroundView()
+                    .ignoresSafeArea()
+                    .clipShape(WindowNotchShape(regions: notchRegions))
+            }
         }
         .background {
             WindowConfigurator(
@@ -812,7 +826,8 @@ struct ShelfView: View {
                     self.chrome.setActive(active)
                     Self.logger.notice("window active changed: \(active, privacy: .public) shelf=\(self.shelfID, privacy: .public)")
                 },
-                showTrafficLights: chrome.isVisible
+                showTrafficLights: chrome.isVisible,
+                captureTransparentHits: suppressWall
             )
         }
     }
@@ -2901,6 +2916,9 @@ private struct AlbumSlotView: View {
                 return
             }
             #endif
+            if store.settings.shelfStyle == .pegboard {
+                NowPlayingNeonTracker.shared.seedArtwork(artwork, forEntryID: entry.id)
+            }
             Task {
                 do {
                     try await monitor.toggle(entry)

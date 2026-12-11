@@ -31,6 +31,34 @@ struct GlassBackgroundView: NSViewRepresentable {
     func updateNSView(_ nsView: NSGlassEffectView, context: Context) {}
 }
 
+/// `suppressWall == true`（Pegboard の Transparent 背景など）時に
+/// `GlassBackgroundView` の代わりとして敷く透明なヒットテスト面。
+/// 見た目は完全透明のまま、空きスロットや余白のクリック・ホバーを受け止める。
+struct TransparentHitBackgroundView: NSViewRepresentable {
+
+    final class HitView: NSView {
+        override var wantsUpdateLayer: Bool { true }
+        override var mouseDownCanMoveWindow: Bool { false }
+
+        override func updateLayer() {
+            layer?.backgroundColor = NSColor.clear.cgColor
+        }
+
+        override func hitTest(_ point: NSPoint) -> NSView? {
+            bounds.contains(convert(point, from: superview)) ? self : nil
+        }
+    }
+
+    func makeNSView(context: Context) -> HitView {
+        let view = HitView()
+        view.wantsLayer = true
+        view.layer?.backgroundColor = NSColor.clear.cgColor
+        return view
+    }
+
+    func updateNSView(_ nsView: HitView, context: Context) {}
+}
+
 /// NSGlassEffectViewがデスクトップ側を透過するにはウィンドウ自体を
 /// 透明にする必要があるため、NSWindowの設定を行うだけのビュー。
 /// 複数ウィンドウ対応として、ウィンドウ確定(onWindowReady)と
@@ -50,6 +78,10 @@ struct WindowConfigurator: NSViewRepresentable {
     /// 信号ボタン(タイトルバー)を表示するか。呼び出し側が
     /// 「アクティブ かつ 直近にマウスが動いた」を計算して渡す
     var showTrafficLights: Bool = true
+    /// `suppressWall == true` 時にウィンドウ背景の極薄アルファで
+    /// 透明領域（余白・タイトルバー帯）のクリックと mouseMoved を拾うか。
+    /// false の場合は `.clear` のままにして RackShelfPlugin の切り欠き透過を保つ
+    var captureTransparentHits: Bool = false
 
     /// makeNSView時点ではview.windowがnilのことがあるため、
     /// viewDidMoveToWindowでwindow確定後にconfigureする。
@@ -59,6 +91,7 @@ struct WindowConfigurator: NSViewRepresentable {
         var onBecameKey: (() -> Void)?
         var onActiveChanged: ((Bool) -> Void)?
         var showTrafficLights = true
+        var captureTransparentHits = false
         /// ウィンドウがクローズ処理に入った/閉じたか。
         /// 閉じた後にSwiftUIのupdateNSViewが走っても、refreshChromeや
         /// onWindowReady経由でイベントモニタが再登録されてリークしないよう遮断する
@@ -138,7 +171,7 @@ struct WindowConfigurator: NSViewRepresentable {
             } else {
                 isClosing = false
             }
-            WindowConfigurator.configure(window)
+            WindowConfigurator.configure(window, captureTransparentHits: captureTransparentHits)
             refreshChrome()
             WindowConfigurator.logMetrics(window)
             onWindowReady?(window)
@@ -208,6 +241,7 @@ struct WindowConfigurator: NSViewRepresentable {
         view.onBecameKey = onBecameKey
         view.onActiveChanged = onActiveChanged
         view.showTrafficLights = showTrafficLights
+        view.captureTransparentHits = captureTransparentHits
         return view
     }
 
@@ -221,6 +255,7 @@ struct WindowConfigurator: NSViewRepresentable {
             view.onBecameKey = onBecameKey
             view.onActiveChanged = onActiveChanged
             view.showTrafficLights = showTrafficLights
+            view.captureTransparentHits = captureTransparentHits
             // フルスクリーン出入り等でAppKitがタイトルバークロームを再構築すると
             // isHiddenが巻き戻ることがあるため、更新のたびに冪等に再適用する
             view.refreshChrome()
@@ -230,28 +265,32 @@ struct WindowConfigurator: NSViewRepresentable {
             // イベントモニタを最新状態に再同期させる
             view.onWindowReady?(view.window)
         }
-        Self.configure(nsView.window)
+        Self.configure(nsView.window, captureTransparentHits: captureTransparentHits)
     }
 
-    private static func configure(_ window: NSWindow?) {
+    private static let transparentHitBackgroundColor = NSColor(white: 0.0, alpha: 0.001)
+
+    private static func configure(_ window: NSWindow?, captureTransparentHits: Bool) {
         guard let window else { return }
         // マウス移動(mouseMoved)をウィンドウに配信させる。
         // ShelfViewがこのイベントでツールバー/信号ボタンの自動表示を駆動する
         if !window.acceptsMouseMovedEvents {
             window.acceptsMouseMovedEvents = true
         }
+        if window.ignoresMouseEvents {
+            window.ignoresMouseEvents = false
+        }
         let flagsConfigured = window.styleMask.contains(.fullSizeContentView)
             && !window.isOpaque
-            && window.backgroundColor == .clear
             && window.titlebarAppearsTransparent
             && window.titleVisibility == .hidden
             && window.titlebarSeparatorStyle == .none
+            && !window.hasShadow
         if !flagsConfigured {
             // コンテンツをタイトルバー領域まで拡張し、ウィンドウ全面をガラスにする。
             // separatorStyle=.noneでタイトルバー下の境界線を消し、帯と同色に見せる
             window.styleMask.insert(.fullSizeContentView)
             window.isOpaque = false
-            window.backgroundColor = .clear
             window.titlebarAppearsTransparent = true
             window.titleVisibility = .hidden
             window.titlebarSeparatorStyle = .none
@@ -261,6 +300,14 @@ struct WindowConfigurator: NSViewRepresentable {
             // 影が無いぶん縁の主張が弱まる)
             window.hasShadow = false
             logger.notice("glass window configured: transparent + hidden title + fullSizeContentView + no separator")
+        }
+        // suppressWall 時（Pegboard Transparent 背景など）は極薄アルファで
+        // WindowServer にクリック・mouseMoved を配信させ、非抑止時は .clear のまま
+        // にして RackShelfPlugin の切り欠き透過を維持する
+        let desiredBackgroundColor: NSColor = captureTransparentHits ? transparentHitBackgroundColor : .clear
+        if window.backgroundColor != desiredBackgroundColor {
+            window.backgroundColor = desiredBackgroundColor
+            logger.notice("window transparent hit capture changed: \(captureTransparentHits, privacy: .public) (windowNumber=\(window.windowNumber, privacy: .public))")
         }
     }
 

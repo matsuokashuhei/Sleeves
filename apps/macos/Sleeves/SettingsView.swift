@@ -305,7 +305,7 @@ private struct ShelfPickers: View {
                 Text(LocalizedStringKey(style.label)).tag(style)
             }
         }
-        .pickerStyle(.segmented)
+        .pickerStyle(.menu)
         Picker("Columns", selection: columnsSelection) {
             ForEach(1...ShelfLimits.current.maxColumns, id: \.self) { n in
                 Text("\(n) columns").tag(n)
@@ -829,6 +829,22 @@ private struct PluginOptionsRow: View {
             case .color(let r, let g, let b):
                 NSColor(red: r, green: g, blue: b, alpha: 1).setFill()
                 oval.fill()
+            case .gradient(let stops):
+                let colors = stops.map {
+                    NSColor(red: $0.red, green: $0.green, blue: $0.blue, alpha: 1)
+                }
+                if colors.count >= 2, let gradient = NSGradient(colors: colors) {
+                    NSGraphicsContext.current?.saveGraphicsState()
+                    oval.addClip()
+                    gradient.draw(in: rect, angle: -35)
+                    NSGraphicsContext.current?.restoreGraphicsState()
+                } else if let first = colors.first {
+                    first.setFill()
+                    oval.fill()
+                } else {
+                    NSColor.controlAccentColor.setFill()
+                    oval.fill()
+                }
             case .texture(let asset):
                 if let tile = NSImage(named: asset) {
                     NSGraphicsContext.current?.saveGraphicsState()

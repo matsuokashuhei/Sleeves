@@ -363,6 +363,13 @@ protocol ShelfPlugin {
     /// いけない(座標はグリッドのpadding込み
     /// フレームの左上原点=ShelfStructureContextと同じ系)
     func shelfTransparentRegions(context: ShelfStructureContext) -> [CGRect]
+
+    /// 壁バックドロップ(WallPlugin / AmbientLightPlugin)および
+    /// ウィンドウのガラス背景(GlassBackgroundView)を抑止し、
+    /// ボード周囲をデスクトップ透過にするかどうかを宣言するフック(既定false)。
+    /// trueを返すと ShelfView / ShelfShareView が WallPlugin・
+    /// AmbientLightPlugin・GlassBackgroundView をスキップする
+    func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool
 }
 
 extension ShelfPlugin {
@@ -390,6 +397,7 @@ extension ShelfPlugin {
         slot: Int, context: ShelfStructureContext
     ) -> CGSize { .zero }
     func shelfTransparentRegions(context: ShelfStructureContext) -> [CGRect] { [] }
+    func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool { false }
 }
 
 /// 有効化済みプラグインと解決済みコンテキストのペア
@@ -418,8 +426,8 @@ enum ShelfPluginRegistry {
     /// 登録済みプラグイン一覧。ここに足すだけで設定画面・永続化・
     /// セル合成まで全部通る
     static let all: [any ShelfPlugin] = [
-        // 構造系(壁・棚板・レッジ・ラック)は効果系より上に表示するため先頭に置く。
-        // 壁はスタイル非依存、棚板+前柵・レッジ・ラックはshelfStyleで排他
+        // 構造系(壁・棚板・レッジ・ラック・ペグボード)は効果系より上に表示するため先頭に置く。
+        // 壁はスタイル非依存、棚板+前柵・レッジ・ラック・ペグボードはshelfStyleで排他
         WallPlugin(),
         // 照明レイヤー(暖色被せ・周辺減光)は壁backdropの直上に重ねる
         // ためWallPluginの直後に置く
@@ -427,6 +435,7 @@ enum ShelfPluginRegistry {
         StoreShelfPlugin(),
         LedgeShelfPlugin(),
         RackShelfPlugin(),
+        PegboardShelfPlugin(),
         LeanDepthPlugin(),
         SleeveGlossPlugin(),
         SunFadePlugin(),
@@ -563,6 +572,16 @@ enum ShelfPluginRegistry {
     ) -> [CGRect] {
         resolved.flatMap {
             $0.plugin.shelfTransparentRegions(context: $0.context)
+        }
+    }
+
+    /// いずれかの有効プラグインが壁バックドロップ(WallPlugin /
+    /// AmbientLightPlugin / GlassBackgroundView)の抑止を要求しているか
+    static func suppressesWallBackdrop(
+        resolved: [ResolvedShelfStructure]
+    ) -> Bool {
+        resolved.contains {
+            $0.plugin.suppressesWallBackdrop(context: $0.context)
         }
     }
 

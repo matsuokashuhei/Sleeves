@@ -125,8 +125,17 @@ enum PluginParameterSpec: Equatable {
             /// 選択肢の見本の種類。描画は設定画面側が行う
             /// (この層はFoundationオンリーなので色はRGB値で持つ)
             enum Icon: Equatable {
+                /// RGB色成分(0-1)。Foundationオンリー層でグラデーション見本のストップを表す
+                struct RGB: Equatable {
+                    let red: Double
+                    let green: Double
+                    let blue: Double
+                }
+
                 /// 単色の丸見本(各成分0-1)
                 case color(red: Double, green: Double, blue: Double)
+                /// 複数色のグラデーション丸見本(マルチゾーンLED等)
+                case gradient([RGB])
                 /// アセットカタログの画像を丸く切り抜いた見本
                 case texture(String)
             }

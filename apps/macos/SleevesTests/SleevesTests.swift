@@ -1238,6 +1238,142 @@ struct ShelfSettingsTests {
         #expect(backToFree.columns == 4)
         #expect(backToFree.rows == 3)
     }
+
+    @Test func pegboardShelfStyleRoundTripsThroughJSON() throws {
+        #expect(ShelfSettings.ShelfStyle.pegboard.rawValue == "pegboard")
+        #expect(ShelfSettings.ShelfStyle.pegboard.label == "Pegboard")
+
+        let original = ShelfSettings(
+            columns: 3,
+            rows: 2,
+            artworkSize: .m,
+            shelfStyle: .pegboard,
+            plugins: [
+                "pegboard-shelf": PluginState(
+                    enabled: true,
+                    values: [
+                        "neon-color": .string("cyber-cyan"),
+                        "neon-brightness": .number(0.75),
+                        "glow-spread": .number(0.60),
+                        "hole-size": .number(7.0),
+                        "hook-lip": .number(4.0),
+                    ]
+                )
+            ]
+        )
+        let data = try JSONEncoder().encode(original)
+        let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+        #expect(decoded == original)
+        #expect(decoded.shelfStyle == .pegboard)
+
+        // 未知のshelfStyle値は従来通り .store にフォールバックする
+        let unknownJSON = #"{"columns":3,"rows":2,"artworkSize":"l","shelfStyle":"future-style"}"#
+        let unknownDecoded = try JSONDecoder().decode(ShelfSettings.self, from: Data(unknownJSON.utf8))
+        #expect(unknownDecoded.shelfStyle == .store)
+    }
+
+    @Test func pegboardMultiZoneGradientPresetsRoundTripThroughJSON() throws {
+        for preset in ["cyber-gradient", "sunset-gradient", "aurora-gradient"] {
+            let original = ShelfSettings(
+                columns: 3,
+                rows: 2,
+                artworkSize: .l,
+                shelfStyle: .pegboard,
+                plugins: [
+                    "pegboard-shelf": PluginState(
+                        enabled: true,
+                        values: [
+                            "neon-color": .string(preset),
+                            "neon-brightness": .number(0.88),
+                            "glow-spread": .number(0.70),
+                        ]
+                    )
+                ]
+            )
+            let data = try JSONEncoder().encode(original)
+            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+            #expect(decoded == original)
+            #expect(decoded.plugins["pegboard-shelf"]?.values["neon-color"] == .string(preset))
+        }
+    }
+
+    @Test func pegboardBoardColorRoundTripsThroughJSON() throws {
+        for boardColor in ["black", "white"] {
+            let original = ShelfSettings(
+                columns: 3,
+                rows: 2,
+                artworkSize: .l,
+                shelfStyle: .pegboard,
+                plugins: [
+                    "pegboard-shelf": PluginState(
+                        enabled: true,
+                        values: [
+                            "board-color": .string(boardColor),
+                            "neon-color": .string("cyber-gradient"),
+                            "neon-brightness": .number(0.88),
+                            "glow-spread": .number(0.70),
+                        ]
+                    )
+                ]
+            )
+            let data = try JSONEncoder().encode(original)
+            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+            #expect(decoded == original)
+            #expect(decoded.plugins["pegboard-shelf"]?.values["board-color"] == .string(boardColor))
+        }
+    }
+
+    @Test func pegboardNeonMotionAndNowPlayingRoundTripThroughJSON() throws {
+        for motion in ["static", "flicker", "breathe", "flow"] {
+            let original = ShelfSettings(
+                columns: 3,
+                rows: 2,
+                artworkSize: .l,
+                shelfStyle: .pegboard,
+                plugins: [
+                    "pegboard-shelf": PluginState(
+                        enabled: true,
+                        values: [
+                            "board-color": .string("black"),
+                            "neon-color": .string("now-playing"),
+                            "neon-motion": .string(motion),
+                            "neon-brightness": .number(0.88),
+                            "glow-spread": .number(0.70),
+                        ]
+                    )
+                ]
+            )
+            let data = try JSONEncoder().encode(original)
+            let decoded = try JSONDecoder().decode(ShelfSettings.self, from: data)
+            #expect(decoded == original)
+            #expect(decoded.plugins["pegboard-shelf"]?.values["neon-color"] == .string("now-playing"))
+            #expect(decoded.plugins["pegboard-shelf"]?.values["neon-motion"] == .string(motion))
+        }
+    }
+
+    @Test func pluginChoiceGradientIconEquatability() {
+        typealias Icon = PluginParameterSpec.Options.Choice.Icon
+        let cyberA = Icon.gradient([
+            .init(red: 0.06, green: 0.90, blue: 1.0),
+            .init(red: 0.28, green: 0.22, blue: 1.0),
+            .init(red: 1.0, green: 0.16, blue: 0.58),
+        ])
+        let cyberB = Icon.gradient([
+            .init(red: 0.06, green: 0.90, blue: 1.0),
+            .init(red: 0.28, green: 0.22, blue: 1.0),
+            .init(red: 1.0, green: 0.16, blue: 0.58),
+        ])
+        let sunset = Icon.gradient([
+            .init(red: 1.0, green: 0.58, blue: 0.10),
+            .init(red: 1.0, green: 0.16, blue: 0.58),
+            .init(red: 0.58, green: 0.20, blue: 1.0),
+        ])
+        let solid = Icon.color(red: 0.06, green: 0.90, blue: 1.0)
+
+        #expect(cyberA == cyberB)
+        #expect(cyberA != sunset)
+        #expect(cyberA != solid)
+    }
 }
 
 /// App Sandbox 下での AppleEvent 再生制御に関する再発防止テスト。
