@@ -363,6 +363,13 @@ protocol ShelfPlugin {
     /// いけない(座標はグリッドのpadding込み
     /// フレームの左上原点=ShelfStructureContextと同じ系)
     func shelfTransparentRegions(context: ShelfStructureContext) -> [CGRect]
+
+    /// 壁バックドロップ(WallPlugin / AmbientLightPlugin)および
+    /// ウィンドウのガラス背景(GlassBackgroundView)を抑止し、
+    /// ボード周囲をデスクトップ透過にするかどうかを宣言するフック(既定false)。
+    /// trueを返すと ShelfView / ShelfShareView が WallPlugin・
+    /// AmbientLightPlugin・GlassBackgroundView をスキップする
+    func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool
 }
 
 extension ShelfPlugin {
@@ -390,6 +397,7 @@ extension ShelfPlugin {
         slot: Int, context: ShelfStructureContext
     ) -> CGSize { .zero }
     func shelfTransparentRegions(context: ShelfStructureContext) -> [CGRect] { [] }
+    func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool { false }
 }
 
 /// 有効化済みプラグインと解決済みコンテキストのペア
@@ -564,6 +572,16 @@ enum ShelfPluginRegistry {
     ) -> [CGRect] {
         resolved.flatMap {
             $0.plugin.shelfTransparentRegions(context: $0.context)
+        }
+    }
+
+    /// いずれかの有効プラグインが壁バックドロップ(WallPlugin /
+    /// AmbientLightPlugin / GlassBackgroundView)の抑止を要求しているか
+    static func suppressesWallBackdrop(
+        resolved: [ResolvedShelfStructure]
+    ) -> Bool {
+        resolved.contains {
+            $0.plugin.suppressesWallBackdrop(context: $0.context)
         }
     }
 

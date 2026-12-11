@@ -138,6 +138,8 @@ struct ShelfShareView: View {
         }
         let transparentRegions = ShelfPluginRegistry.transparentRegions(
             resolved: resolvedShelf)
+        let suppressWall = ShelfPluginRegistry.suppressesWallBackdrop(
+            resolved: resolvedShelf)
 
         LazyVGrid(columns: columns, spacing: rowSpacing) {
             ForEach(slots.indices, id: \.self) { index in
@@ -168,8 +170,11 @@ struct ShelfShareView: View {
         // 重畳する。ヒットテストはオフスクリーン描画なので意味を持たないが、
         // 合成構造をshelfGridと揃えるため同じ修飾を付ける
         .background {
-            let backdrops = resolvedShelf.compactMap {
-                $0.plugin.shelfBackdrop(context: $0.context)
+            let backdrops = resolvedShelf.compactMap { entry -> AnyView? in
+                if suppressWall && (entry.plugin is WallPlugin || entry.plugin is AmbientLightPlugin) {
+                    return nil
+                }
+                return entry.plugin.shelfBackdrop(context: entry.context)
             }
             ZStack {
                 ForEach(backdrops.indices, id: \.self) { backdrops[$0] }
@@ -197,7 +202,7 @@ struct ShelfShareView: View {
                     canvasSize: CGSize(width: width, height: height),
                     transparentRegions: transparentRegions
                 )
-                let isWallActive = resolvedShelf.contains { $0.plugin is WallPlugin }
+                let isWallActive = !suppressWall && resolvedShelf.contains { $0.plugin is WallPlugin }
                 let isPegboardActive = resolvedShelf.contains { $0.plugin is PegboardShelfPlugin }
                 let isDarkBackground = (isWallActive && WallPlugin.wall(in: settings).isDark)
                     || (isPegboardActive && PegboardShelfPlugin.isDarkBackground(in: settings))
