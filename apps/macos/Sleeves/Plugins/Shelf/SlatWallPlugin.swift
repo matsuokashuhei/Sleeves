@@ -3,9 +3,12 @@
 //  Sleeves
 //
 //  プラグイン「スラットウォール」(構造系、shelfStyle=.slatWall)。
-//  北欧モダンなオーディオルーム向けの木製縦スラット吸音壁パネルを描く。
-//  深いマットブラック吸音フェルトの上に等間隔の縦木目スラットを左右対称に並べ、
-//  各スロット上部にスリムな金属製間接LEDライトバー、下部に極薄L字リップ金属レッジを配する。
+//  北欧モダンなオーディオルーム向けの木製縦スラット壁パネルを描く。
+//  WallPlugin が描く壁(または Wall=None 時の完全透過デスクトップ)の上に
+//  等間隔の縦木目スラットを左右対称に並べ、各スロット上部にスリムな金属製
+//  間接LEDライトバー、下部に極薄L字リップ金属レッジを配する。
+//  上部LEDバーからの間接グレージング光は木製スラット(shelfBackdrop)と
+//  レコードジャケット表面(jacketOverlay)の双方へ同一の色温度・減衰で照射する。
 //
 //  座標はすべて「padding適用済みグリッドの左上原点」
 //  (=ShelfStructureContextの定義するフレーム)で計算する。
@@ -15,8 +18,10 @@
 //     隣接レッジ・ライトバーの干渉を防ぎつつ行間のLEDバー＋グレージング光の帯を確保する。
 //   - スロット垂直オフセット: slotContentOffsetで(0, +3)を返し、上部ライトバー直下に
 //     木製リブを照らす間接光の抜けを確保する(dy >= 0のため上辺ドラッグ帯と安全に両立)。
+//   - WallPlugin 連動: suppressesWallBackdrop / prefersDarkWatermark は既定(false)を継承。
+//     Wall=None 時はスラット間の隙間を完全透過(alpha=0)とし、影・光もスラット面へクリップする。
 //   - スナップショット安全: context.isSnapshot == true または消灯時は
-//     PlaybackMonitor.shared を生成せず完全静的Canvasで描く。
+//     PlaybackMonitor.shared を生成せず完全静的ビューで描く。
 //
 
 import SwiftUI
@@ -403,15 +408,7 @@ struct SlatWallPlugin: ShelfPlugin {
         return true
     }
 
-    // MARK: - Backdrop / Watermark / Geometry Hooks
-
-    func suppressesWallBackdrop(context: ShelfStructureContext) -> Bool {
-        true
-    }
-
-    func prefersDarkWatermark(context: ShelfStructureContext) -> Bool {
-        true
-    }
+    // MARK: - Geometry Hooks
 
     func shelfPaddingInsets(
         values: [String: PluginParameterValue]
@@ -431,7 +428,36 @@ struct SlatWallPlugin: ShelfPlugin {
         SlatWallGeometry.slotOffset
     }
 
-    // MARK: - (e) グリッド背面(吸音フェルト + 縦木目スラット + 間接グレージング光 + 落ち影)
+    // MARK: - (b) ジャケット面上への間接LEDグレージング反射光
+
+    func jacketOverlay(context: ShelfPluginContext) -> AnyView? {
+        let lightIntensity = resolvedLightIntensity(values: context.values)
+        guard lightIntensity > Self.lightThreshold else { return nil }
+        let tone = resolvedLightTone(values: context.values)
+
+        if context.isSnapshot || context.entry == nil {
+            return AnyView(
+                SlatWallSleeveLightOverlay(
+                    tone: tone,
+                    lightIntensity: lightIntensity,
+                    isPlaying: false
+                )
+                .allowsHitTesting(false)
+            )
+        }
+
+        guard let entry = context.entry else { return nil }
+        return AnyView(
+            SlatWallLiveSleeveLightOverlay(
+                entry: entry,
+                tone: tone,
+                lightIntensity: lightIntensity
+            )
+            .allowsHitTesting(false)
+        )
+    }
+
+    // MARK: - (e) グリッド背面(壁溝影 + 縦木目スラット + 間接グレージング光 + 落ち影)
 
     func shelfBackdrop(context: ShelfStructureContext) -> AnyView? {
         let wood = resolvedWood(values: context.values)
@@ -445,6 +471,7 @@ struct SlatWallPlugin: ShelfPlugin {
             tone: tone,
             density: density,
             lightIntensity: lightIntensity,
+            wall: WallPlugin.wall(in: context.settings),
             columns: context.gridColumns,
             rows: context.gridRows
         )
@@ -476,7 +503,7 @@ struct SlatWallPlugin: ShelfPlugin {
         )
     }
 
-    // MARK: - (f) グリッド前面(上部間接LEDライトバー + 下部L字金属レッジ + 占有リム光)
+    // MARK: - (f) グリッド前面(上部間接LEDライトバー + 下部L字金属レッジ)
 
     func shelfOverlay(context: ShelfStructureContext) -> AnyView? {
         let finish = resolvedLipFinish(values: context.values)
@@ -560,13 +587,14 @@ struct SlatWallPlugin: ShelfPlugin {
         tone: LightTone,
         density: Double,
         lightIntensity: Double,
+        wall: WallPlugin.Wall,
         columns: Int,
         rows: Int
     ) {
         guard !Self.didLogApplied else { return }
         Self.didLogApplied = true
         Self.logger.notice(
-            "slat-wall applied: wood=\(wood.rawValue, privacy: .public) finish=\(finish.rawValue, privacy: .public) tone=\(tone.rawValue, privacy: .public) density=\(density, privacy: .public) light=\(lightIntensity, privacy: .public) grid=\(columns, privacy: .public)x\(rows, privacy: .public)"
+            "slat-wall applied: wood=\(wood.rawValue, privacy: .public) finish=\(finish.rawValue, privacy: .public) tone=\(tone.rawValue, privacy: .public) density=\(density, privacy: .public) light=\(lightIntensity, privacy: .public) wall=\(wall.rawValue, privacy: .public) grid=\(columns, privacy: .public)x\(rows, privacy: .public)"
         )
     }
 }
@@ -636,6 +664,202 @@ private struct SlatWallLiveOverlayView: View {
     }
 }
 
+/// 再生中ジャケットのみを追跡する軽量リーフ(スナップショット時はインスタンス化されない)
+private struct SlatWallLiveSleeveLightOverlay: View {
+    let entry: MediaEntry
+    let tone: SlatWallPlugin.LightTone
+    let lightIntensity: Double
+
+    @ObservedObject private var monitor = PlaybackMonitor.shared
+
+    var body: some View {
+        SlatWallSleeveLightOverlay(
+            tone: tone,
+            lightIntensity: lightIntensity,
+            isPlaying: monitor.isCurrent(entry)
+        )
+    }
+}
+
+// MARK: - Unified Sleeve Indirect Light Overlay (Hook b)
+
+/// 上部間接LEDライトバーからレコードジャケット面へ落ちるグレージング反射光。
+/// 隣接する木製スラットと同一の色温度・逆二乗減衰・横方向ロールオフ・再生中ブーストを共有する。
+/// View修飾子のblendModeを使うことで背面のジャケット画像へ正しく光学合成する。
+private struct SlatWallSleeveLightOverlay: View {
+    let tone: SlatWallPlugin.LightTone
+    let lightIntensity: Double
+    let isPlaying: Bool
+
+    var body: some View {
+        let boost: Double = isPlaying ? 1.25 : 1.0
+        let intensity = min(1.30, lightIntensity * boost)
+        let palette = tone.palette
+
+        ZStack {
+            // 1. ジャケット上部の色温度・明度グレージング照射(0〜48%高, softLightで暗色も潰さず温める)
+            Canvas { gc, size in
+                guard size.width > 0, size.height > 0 else { return }
+                let washH = size.height * (isPlaying ? 0.54 : 0.48)
+                let rect = CGRect(x: 0, y: 0, width: size.width, height: washH)
+                let midColor = isPlaying ? palette.playingAccent : palette.grazingMid
+
+                gc.fill(
+                    Path(rect),
+                    with: .linearGradient(
+                        Gradient(stops: [
+                            .init(
+                                color: palette.grazingBright.opacity(min(0.84, 0.64 * intensity)),
+                                location: 0.0),
+                            .init(
+                                color: palette.grazingBright.opacity(min(0.64, 0.46 * intensity)),
+                                location: 0.12),
+                            .init(
+                                color: midColor.opacity(min(0.38, 0.24 * intensity)),
+                                location: 0.30),
+                            .init(
+                                color: palette.grazingTail.opacity(min(0.15, 0.085 * intensity)),
+                                location: 0.58),
+                            .init(color: .clear, location: 1.0),
+                        ]),
+                        startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                        endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                    )
+                )
+
+                // 上部バーはジャケットより左右4pt張り出すため、中央が最も明るく両端へ穏やかにロールオフ
+                var mask = gc
+                mask.blendMode = .destinationIn
+                mask.fill(
+                    Path(rect),
+                    with: .linearGradient(
+                        Gradient(stops: [
+                            .init(color: Color.white.opacity(0.56), location: 0.0),
+                            .init(color: Color.white.opacity(0.86), location: 0.14),
+                            .init(color: Color.white.opacity(0.98), location: 0.32),
+                            .init(color: .white, location: 0.50),
+                            .init(color: Color.white.opacity(0.98), location: 0.68),
+                            .init(color: Color.white.opacity(0.86), location: 0.86),
+                            .init(color: Color.white.opacity(0.56), location: 1.0),
+                        ]),
+                        startPoint: CGPoint(x: rect.minX, y: rect.midY),
+                        endPoint: CGPoint(x: rect.maxX, y: rect.midY)
+                    )
+                )
+            }
+            .blendMode(.softLight)
+
+            // 2. 紙・セミグロス印刷面の浅角グレージング光沢(0〜28%高, 暖色screenで黒ジャケットも光を拾う)
+            Canvas { gc, size in
+                guard size.width > 0, size.height > 0 else { return }
+                let sheenH = size.height * (isPlaying ? 0.32 : 0.28)
+                let rect = CGRect(x: 0, y: 0, width: size.width, height: sheenH)
+
+                gc.fill(
+                    Path(rect),
+                    with: .linearGradient(
+                        Gradient(stops: [
+                            .init(
+                                color: palette.grazingBright.opacity(min(0.34, 0.25 * intensity)),
+                                location: 0.0),
+                            .init(
+                                color: palette.grazingBright.opacity(min(0.24, 0.17 * intensity)),
+                                location: 0.14),
+                            .init(
+                                color: palette.grazingMid.opacity(min(0.11, 0.075 * intensity)),
+                                location: 0.38),
+                            .init(
+                                color: palette.grazingTail.opacity(min(0.04, 0.025 * intensity)),
+                                location: 0.70),
+                            .init(color: .clear, location: 1.0),
+                        ]),
+                        startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                        endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                    )
+                )
+
+                var mask = gc
+                mask.blendMode = .destinationIn
+                mask.fill(
+                    Path(rect),
+                    with: .linearGradient(
+                        Gradient(stops: [
+                            .init(color: Color.white.opacity(0.32), location: 0.0),
+                            .init(color: Color.white.opacity(0.74), location: 0.16),
+                            .init(color: Color.white.opacity(0.96), location: 0.36),
+                            .init(color: .white, location: 0.50),
+                            .init(color: Color.white.opacity(0.96), location: 0.64),
+                            .init(color: Color.white.opacity(0.74), location: 0.84),
+                            .init(color: Color.white.opacity(0.32), location: 1.0),
+                        ]),
+                        startPoint: CGPoint(x: rect.minX, y: rect.midY),
+                        endPoint: CGPoint(x: rect.maxX, y: rect.midY)
+                    )
+                )
+            }
+            .blendMode(.screen)
+
+            // 3. ジャケット上端の厚紙エッジが拾う繊細なキャッチライト(0〜2.5pt)
+            Canvas { gc, size in
+                guard size.width > 0, size.height > 0 else { return }
+                let rimH = min(2.5, size.height)
+                let rect = CGRect(x: 0, y: 0, width: size.width, height: rimH)
+
+                gc.fill(
+                    Path(rect),
+                    with: .linearGradient(
+                        Gradient(stops: [
+                            .init(
+                                color: palette.rimGlow.opacity(min(0.58, 0.46 * intensity)),
+                                location: 0.0),
+                            .init(
+                                color: palette.rimGlow.opacity(min(0.30, 0.22 * intensity)),
+                                location: 0.45),
+                            .init(color: .clear, location: 1.0),
+                        ]),
+                        startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                        endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                    )
+                )
+
+                var mask = gc
+                mask.blendMode = .destinationIn
+                mask.fill(
+                    Path(rect),
+                    with: .linearGradient(
+                        Gradient(stops: [
+                            .init(color: .clear, location: 0.0),
+                            .init(color: Color.white.opacity(0.84), location: 0.12),
+                            .init(color: .white, location: 0.50),
+                            .init(color: Color.white.opacity(0.84), location: 0.88),
+                            .init(color: .clear, location: 1.0),
+                        ]),
+                        startPoint: CGPoint(x: rect.minX, y: rect.midY),
+                        endPoint: CGPoint(x: rect.maxX, y: rect.midY)
+                    )
+                )
+            }
+            .blendMode(.screen)
+
+            // 4. 光源から遠いジャケット下端のごく微かな環境減衰(62%〜100%高)
+            LinearGradient(
+                gradient: Gradient(stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: .clear, location: 0.62),
+                    .init(
+                        color: Color(red: 0.12, green: 0.10, blue: 0.08)
+                            .opacity(min(0.08, 0.06 * intensity)),
+                        location: 1.0),
+                ]),
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .blendMode(.multiply)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
 // MARK: - Backdrop Canvas
 
 private struct SlatWallBackdropCanvas: View {
@@ -647,21 +871,29 @@ private struct SlatWallBackdropCanvas: View {
     let playingSlots: Set<Int>
 
     var body: some View {
+        let isTransparentWall = (WallPlugin.wall(in: context.settings) == .none)
+
         Canvas { gc, size in
             guard size.width > 0, size.height > 0, context.cellSize > 0 else { return }
             let geo = SlatWallPlugin.SlatWallGeometry(
                 context: context, canvasSize: size, density: density)
             let tonePalette = tone.palette
 
-            // 1. 深いマットブラック吸音フェルト下地
-            paintAcousticFeltBase(gc, size: size, geo: geo)
-
-            // 2. 消灯でなければフェルト溝内へのごく控えめな暖色散乱光
-            if lightIntensity > SlatWallPlugin.lightThreshold {
-                paintFeltGrooveScatter(gc, geo: geo, palette: tonePalette)
+            // 1. 壁選択時のみ: WallPlugin の壁面上へスラット間の溝影・落ち影を描く
+            //    (Wall=None 時は完全透過を保ち、隙間へ一切描画しない)
+            if !isTransparentWall {
+                let allGroovesPath = paintWallGrooveShadows(gc, size: size, geo: geo)
+                if lightIntensity > SlatWallPlugin.lightThreshold {
+                    paintGrooveScatter(
+                        gc,
+                        geo: geo,
+                        allGroovesPath: allGroovesPath,
+                        palette: tonePalette
+                    )
+                }
             }
 
-            // 3. 縦木目スラット本体 + 溝への落ち影 + 3Dリブ凹凸 + 木口処理
+            // 2. 縦木目スラット本体(3D面取り・木口処理はすべてスラット矩形内のみへ完結)
             let texture = WoodTexture(
                 material: wood,
                 baseScale: SlatWallPlugin.woodTextureScale,
@@ -673,7 +905,7 @@ private struct SlatWallBackdropCanvas: View {
             let allSlatsPath = paintVerticalSlats(
                 gc, size: size, geo: geo, texture: texture)
 
-            // 4. スラット前面のみへクリップした高コントラスト間接グレージング光
+            // 3. スラット前面のみへクリップした物理的な間接グレージング光
             if lightIntensity > SlatWallPlugin.lightThreshold {
                 paintSlatGrazingLight(
                     gc,
@@ -682,107 +914,134 @@ private struct SlatWallBackdropCanvas: View {
                     palette: tonePalette)
             }
 
-            // 5. パネル外周のごく控えめな面取り縁
-            paintPanelPerimeterBevel(gc, size: size)
+            // 4. 壁選択時のみ: パネル外周のごく控えめな面取り縁
+            if !isTransparentWall {
+                paintPanelPerimeterBevel(gc, size: size)
+            }
 
-            // 6. 占有レコードがスラットと溝へ落とす物理的な影
-            paintOccupiedRecordShadows(gc, geo: geo)
+            // 5. 占有レコードの落ち影(Wall=None 時はスラット上のみへクリップし透過隙間を汚さない)
+            paintOccupiedRecordShadows(
+                gc,
+                geo: geo,
+                allSlatsPath: allSlatsPath,
+                isTransparentWall: isTransparentWall
+            )
         }
     }
 
-    // MARK: Acoustic Felt
+    // MARK: Wall Groove Shadows & Scatter (Non-Transparent Wall Only)
 
-    private func paintAcousticFeltBase(
+    /// WallPlugin の壁面が覗くスラット間の溝へ、木製リブの立体的な奥行きと落ち影を落とす
+    private func paintWallGrooveShadows(
         _ gc: GraphicsContext,
         size: CGSize,
         geo: SlatWallPlugin.SlatWallGeometry
-    ) {
-        let fullRect = CGRect(origin: .zero, size: size)
-        gc.fill(
-            Path(fullRect),
-            with: .linearGradient(
-                Gradient(colors: [
-                    Color(red: 0x14 / 255.0, green: 0x13 / 255.0, blue: 0x12 / 255.0),
-                    Color(red: 0x0D / 255.0, green: 0x0C / 255.0, blue: 0x0B / 255.0),
-                ]),
-                startPoint: CGPoint(x: 0, y: 0),
-                endPoint: CGPoint(x: 0, y: size.height)
-            )
-        )
+    ) -> Path {
+        var allGroovesPath = Path()
+        guard geo.slatCount > 1, geo.grooveWidth > 0 else { return allGroovesPath }
 
-        // 溝部分のみに決定論的マイクロファイバー吸音フェルト質感をバッチ描画
-        guard geo.slatCount > 1, geo.grooveWidth > 0 else { return }
-        var lightFibers = Path()
-        var darkPits = Path()
-        let verticalSteps = max(8, min(64, Int(size.height / 14)))
+        let rightShadowW = min(3.5, max(2.2, geo.grooveWidth * 0.62))
+        let leftAOW = min(1.4, max(0.7, geo.grooveWidth * 0.25))
 
         for grooveIdx in 0..<(geo.slatCount - 1) {
             let gRect = geo.grooveRect(index: grooveIdx)
-            for step in 0..<verticalSteps {
-                let seed = Double(grooveIdx * 97 + step)
-                let fx = gRect.minX
-                    + CGFloat(SlatWallPlugin.hash01(seed, salt: 2.3)) * max(0.5, gRect.width - 1.2)
-                let fy = CGFloat(Double(step) + SlatWallPlugin.hash01(seed, salt: 6.1))
-                    / CGFloat(verticalSteps) * size.height
-                let fw = CGFloat(0.8 + SlatWallPlugin.hash01(seed, salt: 11.7) * 1.1)
-                let fh = CGFloat(1.2 + SlatWallPlugin.hash01(seed, salt: 17.9) * 2.2)
-                let rect = CGRect(x: fx, y: fy, width: fw, height: fh)
-                if SlatWallPlugin.hash01(seed, salt: 23.1) > 0.45 {
-                    lightFibers.addRect(rect)
-                } else {
-                    darkPits.addRect(rect)
-                }
-            }
+            allGroovesPath.addRect(gRect)
+
+            // 奥まった溝全体の控えめなアンビエント減光(背後の壁色・質感はそのまま透ける)
+            gc.fill(
+                Path(gRect),
+                with: .color(Color.black.opacity(0.24))
+            )
+
+            // 左側スラットが溝内の壁面へ落とす鋭い右向き落ち影
+            let rightShadow = CGRect(
+                x: gRect.minX,
+                y: 0,
+                width: min(gRect.width, rightShadowW),
+                height: size.height
+            )
+            gc.fill(
+                Path(rightShadow),
+                with: .linearGradient(
+                    Gradient(stops: [
+                        .init(color: Color.black.opacity(0.60), location: 0.0),
+                        .init(color: Color.black.opacity(0.24), location: 0.50),
+                        .init(color: .clear, location: 1.0),
+                    ]),
+                    startPoint: CGPoint(x: rightShadow.minX, y: 0),
+                    endPoint: CGPoint(x: rightShadow.maxX, y: 0)
+                )
+            )
+
+            // 右側スラット根元の柔らかなAO
+            let leftAO = CGRect(
+                x: gRect.maxX - min(gRect.width, leftAOW),
+                y: 0,
+                width: min(gRect.width, leftAOW),
+                height: size.height
+            )
+            gc.fill(
+                Path(leftAO),
+                with: .linearGradient(
+                    Gradient(colors: [
+                        .clear,
+                        Color.black.opacity(0.32),
+                    ]),
+                    startPoint: CGPoint(x: leftAO.minX, y: 0),
+                    endPoint: CGPoint(x: leftAO.maxX, y: 0)
+                )
+            )
         }
 
-        gc.fill(
-            lightFibers,
-            with: .color(Color(red: 0.20, green: 0.19, blue: 0.18).opacity(0.26))
-        )
-        gc.fill(
-            darkPits,
-            with: .color(Color.black.opacity(0.42))
-        )
+        return allGroovesPath
     }
 
-    private func paintFeltGrooveScatter(
+    private func paintGrooveScatter(
         _ gc: GraphicsContext,
         geo: SlatWallPlugin.SlatWallGeometry,
+        allGroovesPath: Path,
         palette: SlatWallPlugin.LightTone.Palette
     ) {
-        gc.drawLayer { layer in
-            layer.addFilter(.blur(radius: 5.0))
+        guard !allGroovesPath.isEmpty else { return }
+        var grooveGC = gc
+        grooveGC.clip(to: allGroovesPath)
+        grooveGC.drawLayer { layer in
+            layer.addFilter(.blur(radius: 4.0))
             for row in 0..<context.gridRows {
                 for col in 0..<context.gridColumns {
                     let slot = row * context.gridColumns + col
-                    let isOccupied = context.isSlotOccupied(slot)
                     let isPlaying = playingSlots.contains(slot)
                     let bar = geo.lightBarRect(col: col, row: row)
                     let boost = isPlaying ? 1.28 : 1.0
                     let intensity = min(1.30, lightIntensity * boost)
-                    let reach: CGFloat = (isOccupied ? 34.0 : 66.0) * (isPlaying ? 1.12 : 1.0)
-                    let scatterRect = CGRect(
-                        x: bar.minX - 2,
+                    let reach: CGFloat = 58.0 * (isPlaying ? 1.12 : 1.0)
+                    let spread: CGFloat = 6.0
+                    let rect = CGRect(
+                        x: bar.minX - spread,
                         y: bar.maxY,
-                        width: bar.width + 4,
+                        width: bar.width + spread * 2,
                         height: reach
                     )
-                    layer.fill(
-                        Path(scatterRect),
-                        with: .linearGradient(
-                            Gradient(stops: [
-                                .init(
-                                    color: palette.feltScatter.opacity(min(0.28, 0.18 * intensity)),
-                                    location: 0.0),
-                                .init(
-                                    color: palette.feltScatter.opacity(min(0.14, 0.08 * intensity)),
-                                    location: 0.35),
-                                .init(color: .clear, location: 1.0),
-                            ]),
-                            startPoint: CGPoint(x: scatterRect.midX, y: scatterRect.minY),
-                            endPoint: CGPoint(x: scatterRect.midX, y: scatterRect.maxY)
+
+                    layer.drawLayer { beam in
+                        beam.fill(
+                            Path(rect),
+                            with: .linearGradient(
+                                Gradient(stops: [
+                                    .init(
+                                        color: palette.feltScatter.opacity(min(0.24, 0.15 * intensity)),
+                                        location: 0.0),
+                                    .init(
+                                        color: palette.feltScatter.opacity(min(0.11, 0.065 * intensity)),
+                                        location: 0.30),
+                                    .init(color: .clear, location: 1.0),
+                                ]),
+                                startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                            )
                         )
-                    )
+                        applyHorizontalCosineMask(beam, rect: rect)
+                    }
                 }
             }
         }
@@ -797,55 +1056,10 @@ private struct SlatWallBackdropCanvas: View {
         texture: WoodTexture
     ) -> Path {
         var allSlatsPath = Path()
-        let rightShadowW = min(2.8, max(1.0, geo.grooveWidth * 0.58))
-        let leftAOW = min(1.3, max(0.6, geo.grooveWidth * 0.25))
 
         for i in 0..<geo.slatCount {
             let rect = geo.slatRect(index: i)
             allSlatsPath.addRect(rect)
-
-            // スラット右側の吸音フェルト溝へ落ちる鋭い影(3Dリブ立体感の要)
-            if i < geo.slatCount - 1 {
-                let rightShadow = CGRect(
-                    x: rect.maxX,
-                    y: 0,
-                    width: rightShadowW,
-                    height: size.height
-                )
-                gc.fill(
-                    Path(rightShadow),
-                    with: .linearGradient(
-                        Gradient(colors: [
-                            Color.black.opacity(0.68),
-                            Color.black.opacity(0.22),
-                            .clear,
-                        ]),
-                        startPoint: CGPoint(x: rightShadow.minX, y: 0),
-                        endPoint: CGPoint(x: rightShadow.maxX, y: 0)
-                    )
-                )
-            }
-
-            // スラット左側の溝への柔らかなAO
-            if i > 0 {
-                let leftAO = CGRect(
-                    x: rect.minX - leftAOW,
-                    y: 0,
-                    width: leftAOW,
-                    height: size.height
-                )
-                gc.fill(
-                    Path(leftAO),
-                    with: .linearGradient(
-                        Gradient(colors: [
-                            .clear,
-                            Color.black.opacity(0.42),
-                        ]),
-                        startPoint: CGPoint(x: leftAO.minX, y: 0),
-                        endPoint: CGPoint(x: leftAO.maxX, y: 0)
-                    )
-                )
-            }
 
             // 横目テクスチャを90°回転して縦木目として貼る(コンテキストコピーに閉じる)
             paintVerticalWoodGrain(texture, in: gc, rect: rect, seed: Double(i) * 1.73 + 11.0)
@@ -973,14 +1187,49 @@ private struct SlatWallBackdropCanvas: View {
 
     // MARK: Architectural Grazing Indirect LED Wash
 
-    private var woodLightGain: Double {
+    private var woodOverlayGain: Double {
         switch wood {
-        case .pine: return 0.78
-        case .oak: return 1.00
-        case .walnut: return 1.18
-        case .mahogany: return 1.12
+        case .pine: return 0.68
+        case .oak: return 0.96
+        case .walnut: return 1.15
+        case .mahogany: return 1.10
+        case .black: return 1.00
+        }
+    }
+
+    private var woodScreenGain: Double {
+        switch wood {
+        case .pine: return 0.52
+        case .oak: return 0.84
+        case .walnut: return 1.05
+        case .mahogany: return 0.98
         case .black: return 1.24
         }
+    }
+
+    /// 縦方向グラデーションへ滑らかな横方向コサイン減衰を乗算する(矩形の硬い縦境界を完全排除)
+    private func applyHorizontalCosineMask(_ gc: GraphicsContext, rect: CGRect) {
+        var mask = gc
+        mask.blendMode = .destinationIn
+        mask.fill(
+            Path(rect),
+            with: .linearGradient(
+                Gradient(stops: [
+                    .init(color: .clear, location: 0.0),
+                    .init(color: Color.white.opacity(0.14), location: 0.06),
+                    .init(color: Color.white.opacity(0.55), location: 0.14),
+                    .init(color: Color.white.opacity(0.90), location: 0.22),
+                    .init(color: .white, location: 0.30),
+                    .init(color: .white, location: 0.70),
+                    .init(color: Color.white.opacity(0.90), location: 0.78),
+                    .init(color: Color.white.opacity(0.55), location: 0.86),
+                    .init(color: Color.white.opacity(0.14), location: 0.94),
+                    .init(color: .clear, location: 1.0),
+                ]),
+                startPoint: CGPoint(x: rect.minX, y: rect.midY),
+                endPoint: CGPoint(x: rect.maxX, y: rect.midY)
+            )
+        )
     }
 
     private func paintSlatGrazingLight(
@@ -989,181 +1238,106 @@ private struct SlatWallBackdropCanvas: View {
         allSlatsPath: Path,
         palette: SlatWallPlugin.LightTone.Palette
     ) {
-        let gain = woodLightGain
+        let overlayGain = woodOverlayGain
+        let screenGain = woodScreenGain
+        let maxSafeReach = max(
+            48.0,
+            context.cellSize + SlatWallPlugin.SlatWallGeometry.barGapAboveSlot - 4.0
+        )
+        let baseReach = min(max(92.0, context.cellSize * 0.58), maxSafeReach)
 
-        // スラット前面のみへクリップすることで、木製リブは鮮やかに光り
-        // 奥まった吸音フェルト溝は深い闇を保つ高コントラストなグレージング光を実現
-        var screenSlats = gc
-        screenSlats.clip(to: allSlatsPath)
-        screenSlats.blendMode = .screen
-
-        // Pass A: 柔らかな横方向フォールオフを持つ縦方向グレージング光円錐
-        screenSlats.drawLayer { layer in
-            layer.addFilter(.blur(radius: 3.5))
+        // Pass 1: アルベド保持型の間接グレージング光(.overlay)
+        // 木目の暗い導管を白濁させずに、ウォールナット等を豊かな蜂蜜・琥珀色へ照らす。
+        // 占有/空きスロットで同一の物理リーチを使い、横方向はコサインマスクで境界ゼロにする。
+        // ぼかしによる bar.maxY 直下のピーク減衰を避けるため、純粋な連続グラデーション合成で描く。
+        var overlaySlats = gc
+        overlaySlats.clip(to: allSlatsPath)
+        overlaySlats.blendMode = .overlay
+        overlaySlats.drawLayer { layer in
             for row in 0..<context.gridRows {
                 for col in 0..<context.gridColumns {
                     let slot = row * context.gridColumns + col
-                    let isOccupied = context.isSlotOccupied(slot)
                     let isPlaying = playingSlots.contains(slot)
                     let bar = geo.lightBarRect(col: col, row: row)
-                    let boost = isPlaying ? 1.30 : 1.0
-                    let intensity = lightIntensity * boost
-                    let washH: CGFloat = (isOccupied ? 46.0 : 94.0) * (isPlaying ? 1.16 : 1.0)
-
-                    var cone = Path()
-                    cone.move(to: CGPoint(x: bar.minX + 1.5, y: bar.maxY))
-                    cone.addLine(to: CGPoint(x: bar.maxX - 1.5, y: bar.maxY))
-                    cone.addLine(to: CGPoint(x: bar.maxX + 4.5, y: bar.maxY + washH))
-                    cone.addLine(to: CGPoint(x: bar.minX - 4.5, y: bar.maxY + washH))
-                    cone.closeSubpath()
-
-                    layer.fill(
-                        cone,
-                        with: .linearGradient(
-                            Gradient(stops: [
-                                .init(
-                                    color: palette.grazingBright.opacity(min(0.95, 0.74 * gain * intensity)),
-                                    location: 0.0),
-                                .init(
-                                    color: palette.grazingBright.opacity(min(0.84, 0.54 * gain * intensity)),
-                                    location: 0.18),
-                                .init(
-                                    color: palette.grazingMid.opacity(min(0.64, 0.28 * gain * intensity)),
-                                    location: 0.48),
-                                .init(
-                                    color: palette.grazingTail.opacity(min(0.32, 0.10 * gain * intensity)),
-                                    location: 0.80),
-                                .init(color: .clear, location: 1.0),
-                            ]),
-                            startPoint: CGPoint(x: bar.midX, y: bar.maxY),
-                            endPoint: CGPoint(x: bar.midX, y: bar.maxY + washH)
-                        )
+                    let boost = isPlaying ? 1.28 : 1.0
+                    let intensity = min(1.32, lightIntensity * boost)
+                    let reach = isPlaying
+                        ? min(baseReach * 1.15, maxSafeReach + 4.0)
+                        : baseReach
+                    let spread: CGFloat = 11.0
+                    let rect = CGRect(
+                        x: bar.minX - spread,
+                        y: bar.maxY,
+                        width: bar.width + spread * 2,
+                        height: reach
                     )
+                    let peak = min(1.0, 0.96 * overlayGain * intensity)
+                    let midColor = isPlaying ? palette.playingAccent : palette.grazingMid
 
-                    // 再生中レコードには背面の木製リブへ穏やかなスポットライト光輪を添える
-                    if isPlaying {
-                        let slotRect = geo.slotRect(col: col, row: row)
-                        let center = CGPoint(
-                            x: slotRect.midX,
-                            y: slotRect.minY + slotRect.height * 0.34
-                        )
-                        let radius = slotRect.width * 0.82
-                        let haloRect = CGRect(
-                            x: center.x - radius,
-                            y: center.y - radius,
-                            width: radius * 2,
-                            height: radius * 2
-                        )
-                        layer.fill(
-                            Path(ellipseIn: haloRect),
-                            with: .radialGradient(
+                    layer.drawLayer { beam in
+                        beam.fill(
+                            Path(rect),
+                            with: .linearGradient(
                                 Gradient(stops: [
-                                    .init(
-                                        color: palette.playingAccent.opacity(min(0.46, 0.30 * gain * lightIntensity)),
-                                        location: 0.0),
-                                    .init(
-                                        color: palette.grazingMid.opacity(min(0.24, 0.14 * gain * lightIntensity)),
-                                        location: 0.55),
+                                    .init(color: palette.grazingBright.opacity(peak), location: 0.0),
+                                    .init(color: palette.grazingBright.opacity(peak * 0.80), location: 0.09),
+                                    .init(color: midColor.opacity(peak * 0.44), location: 0.24),
+                                    .init(color: midColor.opacity(peak * 0.18), location: 0.46),
+                                    .init(color: palette.grazingTail.opacity(peak * 0.055), location: 0.72),
                                     .init(color: .clear, location: 1.0),
                                 ]),
-                                center: center,
-                                startRadius: 4,
-                                endRadius: radius
+                                startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                endPoint: CGPoint(x: rect.midX, y: rect.maxY)
                             )
                         )
+                        applyHorizontalCosineMask(beam, rect: rect)
                     }
                 }
             }
         }
 
-        // Pass B: LEDバー直下0〜18ptの鋭いグレージングハイライト(実物照明の近接輝度)
-        for row in 0..<context.gridRows {
-            for col in 0..<context.gridColumns {
-                let slot = row * context.gridColumns + col
-                let isPlaying = playingSlots.contains(slot)
-                let bar = geo.lightBarRect(col: col, row: row)
-                let intensity = lightIntensity * (isPlaying ? 1.30 : 1.0)
-                let hotRect = CGRect(
-                    x: bar.minX + 2.0,
-                    y: bar.maxY,
-                    width: max(0, bar.width - 4.0),
-                    height: 18.0
-                )
-                screenSlats.fill(
-                    Path(hotRect),
-                    with: .linearGradient(
-                        Gradient(stops: [
-                            .init(
-                                color: palette.coreColor.opacity(min(0.88, 0.58 * gain * intensity)),
-                                location: 0.0),
-                            .init(
-                                color: palette.grazingBright.opacity(min(0.62, 0.34 * gain * intensity)),
-                                location: 0.38),
-                            .init(color: .clear, location: 1.0),
-                        ]),
-                        startPoint: CGPoint(x: hotRect.midX, y: hotRect.minY),
-                        endPoint: CGPoint(x: hotRect.midX, y: hotRect.maxY)
-                    )
-                )
-
-                // バー直上への微かな間接跳ね返り
-                let upRect = CGRect(
-                    x: bar.minX + 3.0,
-                    y: max(0, bar.minY - 5.0),
-                    width: max(0, bar.width - 6.0),
-                    height: min(5.0, bar.minY)
-                )
-                if upRect.height > 0 {
-                    screenSlats.fill(
-                        Path(upRect),
-                        with: .linearGradient(
-                            Gradient(colors: [
-                                .clear,
-                                palette.grazingBright.opacity(min(0.22, 0.12 * gain * intensity)),
-                            ]),
-                            startPoint: CGPoint(x: upRect.midX, y: upRect.minY),
-                            endPoint: CGPoint(x: upRect.midX, y: upRect.maxY)
-                        )
-                    )
-                }
-            }
-        }
-
-        // Pass C: 色温度を木目へ馴染ませる穏やかな通常合成グレーズ(明るいPineでも白飛びさせない)
-        var glazeSlats = gc
-        glazeSlats.clip(to: allSlatsPath)
-        glazeSlats.drawLayer { layer in
-            layer.addFilter(.blur(radius: 3.0))
+        // Pass 2: LEDバー直下の暖色近接グレージングハイライト(単一.screen, 0〜34pt)
+        // 彩度のある暖色トーン(grazingBright→grazingMid→grazingTail)を使うことで
+        // 白濁・パステル化させずにディフューザー直下の現実的な輝度と暗色木目の反射を両立する。
+        var screenSlats = gc
+        screenSlats.clip(to: allSlatsPath)
+        screenSlats.blendMode = .screen
+        screenSlats.drawLayer { layer in
             for row in 0..<context.gridRows {
                 for col in 0..<context.gridColumns {
                     let slot = row * context.gridColumns + col
-                    let isOccupied = context.isSlotOccupied(slot)
                     let isPlaying = playingSlots.contains(slot)
                     let bar = geo.lightBarRect(col: col, row: row)
-                    let intensity = lightIntensity * (isPlaying ? 1.25 : 1.0)
-                    let glazeH: CGFloat = (isOccupied ? 36.0 : 72.0) * (isPlaying ? 1.12 : 1.0)
-                    let glazeRect = CGRect(
-                        x: bar.minX,
+                    let boost = isPlaying ? 1.28 : 1.0
+                    let intensity = min(1.32, lightIntensity * boost)
+                    let nearReach: CGFloat = isPlaying ? 40.0 : 34.0
+                    let spread: CGFloat = 8.0
+                    let rect = CGRect(
+                        x: bar.minX - spread,
                         y: bar.maxY,
-                        width: bar.width,
-                        height: glazeH
+                        width: bar.width + spread * 2,
+                        height: nearReach
                     )
-                    layer.fill(
-                        Path(glazeRect),
-                        with: .linearGradient(
-                            Gradient(stops: [
-                                .init(
-                                    color: palette.grazingMid.opacity(min(0.32, 0.18 * intensity)),
-                                    location: 0.0),
-                                .init(
-                                    color: palette.grazingTail.opacity(min(0.16, 0.08 * intensity)),
-                                    location: 0.45),
-                                .init(color: .clear, location: 1.0),
-                            ]),
-                            startPoint: CGPoint(x: glazeRect.midX, y: glazeRect.minY),
-                            endPoint: CGPoint(x: glazeRect.midX, y: glazeRect.maxY)
+                    let peak = min(0.42, 0.36 * screenGain * intensity)
+                    let midColor = isPlaying ? palette.playingAccent : palette.grazingMid
+
+                    layer.drawLayer { beam in
+                        beam.fill(
+                            Path(rect),
+                            with: .linearGradient(
+                                Gradient(stops: [
+                                    .init(color: palette.coreColor.opacity(peak), location: 0.0),
+                                    .init(color: palette.grazingBright.opacity(peak * 0.74), location: 0.14),
+                                    .init(color: midColor.opacity(peak * 0.34), location: 0.38),
+                                    .init(color: palette.grazingTail.opacity(peak * 0.09), location: 0.70),
+                                    .init(color: .clear, location: 1.0),
+                                ]),
+                                startPoint: CGPoint(x: rect.midX, y: rect.minY),
+                                endPoint: CGPoint(x: rect.midX, y: rect.maxY)
+                            )
                         )
-                    )
+                        applyHorizontalCosineMask(beam, rect: rect)
+                    }
                 }
             }
         }
@@ -1182,10 +1356,17 @@ private struct SlatWallBackdropCanvas: View {
 
     private func paintOccupiedRecordShadows(
         _ gc: GraphicsContext,
-        geo: SlatWallPlugin.SlatWallGeometry
+        geo: SlatWallPlugin.SlatWallGeometry,
+        allSlatsPath: Path,
+        isTransparentWall: Bool
     ) {
+        var target = gc
+        if isTransparentWall {
+            target.clip(to: allSlatsPath)
+        }
+
         // 柔らかい広域ドロップシャドウ
-        gc.drawLayer { layer in
+        target.drawLayer { layer in
             layer.addFilter(.blur(radius: 5.0))
             for row in 0..<context.gridRows {
                 for col in 0..<context.gridColumns {
@@ -1210,7 +1391,7 @@ private struct SlatWallBackdropCanvas: View {
                 guard context.isSlotOccupied(slot) else { continue }
                 let rect = geo.slotRect(col: col, row: row)
                 let contact = rect.offsetBy(dx: 1.8, dy: 2.2)
-                gc.fill(
+                target.fill(
                     Path(roundedRect: contact, cornerRadius: 1.5),
                     with: .color(Color.black.opacity(0.30))
                 )
@@ -1230,12 +1411,25 @@ private struct SlatWallOverlayCanvas: View {
     let playingSlots: Set<Int>
 
     var body: some View {
+        let isTransparentWall = (WallPlugin.wall(in: context.settings) == .none)
+
         Canvas { gc, size in
             guard size.width > 0, size.height > 0, context.cellSize > 0 else { return }
             let geo = SlatWallPlugin.SlatWallGeometry(
                 context: context, canvasSize: size, density: density)
             let finishPalette = finish.palette
             let tonePalette = tone.palette
+
+            let slatsClipPath: Path?
+            if isTransparentWall {
+                var path = Path()
+                for i in 0..<geo.slatCount {
+                    path.addRect(geo.slatRect(index: i))
+                }
+                slatsClipPath = path
+            } else {
+                slatsClipPath = nil
+            }
 
             for row in 0..<context.gridRows {
                 let shadowSpace = geo.ledgeShadowSpace(row: row)
@@ -1253,20 +1447,11 @@ private struct SlatWallOverlayCanvas: View {
                         rect: barRect,
                         finishPalette: finishPalette,
                         tonePalette: tonePalette,
-                        isPlaying: isPlaying
+                        isPlaying: isPlaying,
+                        slatsClipPath: slatsClipPath
                     )
 
-                    // 2. 占有ジャケット上辺の繊細なリム反射光
-                    if isOccupied, lightIntensity > SlatWallPlugin.lightThreshold {
-                        paintSleeveTopRimGlow(
-                            gc,
-                            slotRect: slotRect,
-                            tonePalette: tonePalette,
-                            isPlaying: isPlaying
-                        )
-                    }
-
-                    // 3. スロット下部の極薄L字リップ金属レッジ(空きスロットは取付フランジ+極小ビス表示)
+                    // 2. スロット下部の極薄L字リップ金属レッジ(空きスロットは取付フランジ+極小ビス表示)
                     paintBottomMetalLedge(
                         gc,
                         slotRect: slotRect,
@@ -1276,7 +1461,8 @@ private struct SlatWallOverlayCanvas: View {
                         isOccupied: isOccupied,
                         finishPalette: finishPalette,
                         tonePalette: tonePalette,
-                        isPlaying: isPlaying
+                        isPlaying: isPlaying,
+                        slatsClipPath: slatsClipPath
                     )
                 }
             }
@@ -1290,16 +1476,22 @@ private struct SlatWallOverlayCanvas: View {
         rect: CGRect,
         finishPalette: SlatWallPlugin.LedgeFinish.Palette,
         tonePalette: SlatWallPlugin.LightTone.Palette,
-        isPlaying: Bool
+        isPlaying: Bool,
+        slatsClipPath: Path?
     ) {
-        // バー背後の落ち影
+        var surfaceGC = gc
+        if let slatsClipPath {
+            surfaceGC.clip(to: slatsClipPath)
+        }
+
+        // バー背後の落ち影(Wall=None 時はスラット上のみへ落とす)
         let shadowRect = CGRect(
             x: rect.minX + 0.8,
             y: rect.maxY - 0.5,
             width: rect.width - 0.4,
             height: 3.4
         )
-        gc.fill(
+        surfaceGC.fill(
             Path(roundedRect: shadowRect, cornerRadius: 1.0),
             with: .linearGradient(
                 Gradient(colors: [
@@ -1320,7 +1512,7 @@ private struct SlatWallOverlayCanvas: View {
                 width: max(0, rect.width - 4.0),
                 height: 3.2
             )
-            gc.fill(
+            surfaceGC.fill(
                 Path(roundedRect: bloomRect, cornerRadius: 1.2),
                 with: .linearGradient(
                     Gradient(colors: [
@@ -1388,64 +1580,6 @@ private struct SlatWallOverlayCanvas: View {
         )
     }
 
-    // MARK: Occupied Sleeve Top-Edge Rim Glow
-
-    private func paintSleeveTopRimGlow(
-        _ gc: GraphicsContext,
-        slotRect: CGRect,
-        tonePalette: SlatWallPlugin.LightTone.Palette,
-        isPlaying: Bool
-    ) {
-        let intensity = min(1.30, lightIntensity * (isPlaying ? 1.28 : 1.0))
-        let rimWidth = max(0, slotRect.width - 3.0)
-        guard rimWidth > 0 else { return }
-
-        let rimRect = CGRect(
-            x: slotRect.minX + 1.5,
-            y: slotRect.minY,
-            width: rimWidth,
-            height: 1.5
-        )
-        gc.fill(
-            Path(rimRect),
-            with: .linearGradient(
-                Gradient(stops: [
-                    .init(color: .clear, location: 0.0),
-                    .init(
-                        color: tonePalette.rimGlow.opacity(min(0.55, 0.34 * intensity)),
-                        location: 0.14),
-                    .init(
-                        color: tonePalette.rimGlow.opacity(min(0.62, 0.40 * intensity)),
-                        location: 0.50),
-                    .init(
-                        color: tonePalette.rimGlow.opacity(min(0.55, 0.34 * intensity)),
-                        location: 0.86),
-                    .init(color: .clear, location: 1.0),
-                ]),
-                startPoint: CGPoint(x: rimRect.minX, y: rimRect.midY),
-                endPoint: CGPoint(x: rimRect.maxX, y: rimRect.midY)
-            )
-        )
-
-        let softFalloff = CGRect(
-            x: slotRect.minX + 2.0,
-            y: slotRect.minY + 1.5,
-            width: max(0, slotRect.width - 4.0),
-            height: 3.0
-        )
-        gc.fill(
-            Path(softFalloff),
-            with: .linearGradient(
-                Gradient(colors: [
-                    tonePalette.rimGlow.opacity(min(0.20, 0.11 * intensity)),
-                    .clear,
-                ]),
-                startPoint: CGPoint(x: softFalloff.midX, y: softFalloff.minY),
-                endPoint: CGPoint(x: softFalloff.midX, y: softFalloff.maxY)
-            )
-        )
-    }
-
     // MARK: Bottom Minimalist Metal L-Lip Ledge
 
     private func paintBottomMetalLedge(
@@ -1457,7 +1591,8 @@ private struct SlatWallOverlayCanvas: View {
         isOccupied: Bool,
         finishPalette: SlatWallPlugin.LedgeFinish.Palette,
         tonePalette: SlatWallPlugin.LightTone.Palette,
-        isPlaying: Bool
+        isPlaying: Bool,
+        slatsClipPath: Path?
     ) {
         // 1. 空きスロット時: L字レッジ背面の垂直取付フランジ + 左右極小ビス2本
         if !isOccupied, flangeRect.width > 0, flangeRect.height > 0 {
@@ -1465,20 +1600,25 @@ private struct SlatWallOverlayCanvas: View {
                 gc,
                 flangeRect: flangeRect,
                 ledgeTopY: ledgeRect.minY,
-                finishPalette: finishPalette
+                finishPalette: finishPalette,
+                slatsClipPath: slatsClipPath
             )
         }
 
-        // 2. レッジ下端からスラットへ落ちるドロップシャドウ
+        // 2. レッジ下端からスラットへ落ちるドロップシャドウ(Wall=None 時はスラット上のみへ落とす)
         let shadowH = min(7.5, shadowSpace)
         if shadowH >= 2.0 {
+            var shadowGC = gc
+            if let slatsClipPath {
+                shadowGC.clip(to: slatsClipPath)
+            }
             let shadowRect = CGRect(
                 x: ledgeRect.minX + 1.0,
                 y: ledgeRect.maxY,
                 width: max(0, ledgeRect.width - 1.2),
                 height: shadowH
             )
-            gc.fill(
+            shadowGC.fill(
                 Path(shadowRect),
                 with: .linearGradient(
                     Gradient(stops: [
@@ -1580,11 +1720,16 @@ private struct SlatWallOverlayCanvas: View {
         _ gc: GraphicsContext,
         flangeRect: CGRect,
         ledgeTopY: CGFloat,
-        finishPalette: SlatWallPlugin.LedgeFinish.Palette
+        finishPalette: SlatWallPlugin.LedgeFinish.Palette,
+        slatsClipPath: Path?
     ) {
-        // フランジ背後のわずかな接地影
+        // フランジ背後のわずかな接地影(Wall=None 時はスラット上のみへ落とす)
+        var shadowGC = gc
+        if let slatsClipPath {
+            shadowGC.clip(to: slatsClipPath)
+        }
         let backShadow = flangeRect.offsetBy(dx: 0.6, dy: 1.0)
-        gc.fill(
+        shadowGC.fill(
             Path(roundedRect: backShadow, cornerRadius: 1.0),
             with: .color(Color.black.opacity(0.36))
         )
