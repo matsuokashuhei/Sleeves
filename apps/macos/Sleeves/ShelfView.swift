@@ -338,6 +338,8 @@ struct ShelfView: View {
                 // 本来のプライマリウィンドウの登録まで解除してしまう
                 if !isDuplicateWindow {
                     ShelfManager.shared.noteWindowOpened(shelfID)
+                    ShelfManager.shared.startPeriodicPlaylistRefreshIfNeeded()
+                    ShelfManager.shared.refreshPlaylistsIfNeeded(reason: "window-appear:\(shelfID)")
                     OnboardingCoordinator.shared.registerShareAction(for: shelfID) {
                         self.windowBox.window?.makeKeyAndOrderFront(nil)
                         self.shareShelf()
@@ -840,6 +842,9 @@ struct ShelfView: View {
                 onActiveChanged: { active in
                     self.chrome.setActive(active)
                     Self.logger.notice("window active changed: \(active, privacy: .public) shelf=\(self.shelfID, privacy: .public)")
+                    if active {
+                        ShelfManager.shared.refreshPlaylistsIfNeeded(reason: "window-active:\(self.shelfID)")
+                    }
                 },
                 showTrafficLights: chrome.isVisible,
                 captureTransparentHits: suppressWall
@@ -852,32 +857,47 @@ struct ShelfView: View {
     /// (2026-10-25実測)、ウィンドウへの右クリックを直接拾っている。
     /// メニューを出すのは**レコードの上だけ**。空きスロット・レコード間の
     /// 隙間・余白はシェルフ操作を右上の3点リーダーへ集約したので何も出さない
-    private func showDeleteMenu(for entry: MediaEntry, event: NSEvent, in window: NSWindow) {
-        Self.logger.notice("context menu requested: entry='\(entry.title, privacy: .public)' shelf=\(self.shelfID, privacy: .public)")
+    private func showRecordContextMenu(for entry: MediaEntry, event: NSEvent, in window: NSWindow) {
+        Self.logger.notice("context menu requested: entry='\(entry.title, privacy: .public)' id=\(entry.id, privacy: .public) shelf=\(self.shelfID, privacy: .public)")
 
-        let target = ClosureActionTarget {
+        let refreshTarget = ClosureActionTarget {
+            Self.logger.notice("manual refresh requested for '\(entry.title, privacy: .public)' provider=\(entry.provider.rawValue, privacy: .public) kind=\(entry.kind.rawValue, privacy: .public) id=\(entry.id, privacy: .public) shelf=\(self.shelfID, privacy: .public)")
+            DispatchQueue.main.async {
+                Task { @MainActor in
+                    await ShelfManager.shared.refreshEntryManually(entry)
+                }
+            }
+        }
+        let refreshItem = NSMenuItem(
+            title: String(localized: "Refresh Artwork"),
+            action: #selector(ClosureActionTarget.invoke),
+            keyEquivalent: ""
+        )
+        refreshItem.target = refreshTarget
+
+        let deleteTarget = ClosureActionTarget {
             Self.logger.notice("delete requested for '\(entry.title, privacy: .public)' id=\(entry.id, privacy: .public)")
             // メニューの入れ子イベントループ中にシートを出さないよう一段ずらす
             DispatchQueue.main.async { self.confirmDelete(entry) }
         }
-        let item = NSMenuItem(
+        let deleteItem = NSMenuItem(
             title: String(localized: "Delete Record"),
             action: #selector(ClosureActionTarget.invoke),
             keyEquivalent: ""
         )
-        item.target = target
-        item.attributedTitle = NSAttributedString(
-            string: item.title,
+        deleteItem.target = deleteTarget
+        deleteItem.attributedTitle = NSAttributedString(
+            string: deleteItem.title,
             attributes: [
                 .foregroundColor: NSColor.systemRed,
                 .font: NSFont.menuFont(ofSize: 0)
             ]
         )
         let menu = NSMenu()
-        menu.items = [item]
+        menu.items = [refreshItem, NSMenuItem.separator(), deleteItem]
         // NSMenuItem.targetは保持されないので、メニューが閉じるまで
         // contextMenuTargets(@Stateの配列)で生かしておく
-        contextMenuTargets.append(target)
+        contextMenuTargets.append(contentsOf: [refreshTarget, deleteTarget])
         defer { contextMenuTargets.removeAll() }
         NSMenu.popUpContextMenu(menu, with: event, for: window.contentView ?? NSView())
     }
@@ -964,7 +984,7 @@ struct ShelfView: View {
             if self.isOverChrome(event, in: window) { return event }
             // レコードの上だけメニュー(空きスロット・余白は何も出さない)
             guard let entry = self.entry(at: event, in: window) else { return event }
-            self.showDeleteMenu(for: entry, event: event, in: window)
+            self.showRecordContextMenu(for: entry, event: event, in: window)
             return nil
         }
     }

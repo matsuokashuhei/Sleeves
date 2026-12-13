@@ -37,19 +37,38 @@ enum MediaCatalogClient {
 
     /// providerで取得先を振り分ける統合ディスパッチ。
     /// 呼び出し側(ShelfStore.addFromCatalog / ShelfView.prefetchIfNeeded /
-    /// SleevesAppの--catalog-test)はproviderを意識せずこの1本を呼ぶ。
-    /// spotifyなら認証不要のSpotifyCatalogClientへ委譲する
-    static func fetch(_ parsed: MediaURLParser.Parsed) async throws -> MediaEntry {
+    /// SleevesAppの--catalog-test / ShelfManagerのリフレッシュ)はproviderを意識せずこの1本を呼ぶ。
+    /// spotifyなら認証不要のSpotifyCatalogClientへ委譲する。
+    /// - Parameters:
+    ///   - allowAuthorizationPrompt: false のときは Apple Music 未認可でも `MusicAuthorization.request()` を呼ばず
+    ///     `CatalogError.notAuthorized` で即スキップする（バックグラウンド自動更新用）。
+    ///   - ignoreCache: true のときは HTTP キャッシュをバイパスする（Spotify oEmbed / HTML 取得用）。
+    static func fetch(
+        _ parsed: MediaURLParser.Parsed,
+        allowAuthorizationPrompt: Bool = true,
+        ignoreCache: Bool = false
+    ) async throws -> MediaEntry {
         if parsed.provider == .spotify {
-            return try await SpotifyCatalogClient.fetch(parsed)
+            return try await SpotifyCatalogClient.fetch(parsed, ignoreCache: ignoreCache)
         }
-        return try await fetchAppleMusic(parsed)
+        return try await fetchAppleMusic(parsed, allowAuthorizationPrompt: allowAuthorizationPrompt)
     }
 
-    private static func fetchAppleMusic(_ parsed: MediaURLParser.Parsed) async throws -> MediaEntry {
-        logger.notice("fetch kind=\(parsed.kind.rawValue, privacy: .public) country=\(parsed.country, privacy: .public) id=\(parsed.id, privacy: .public)")
+    private static func fetchAppleMusic(
+        _ parsed: MediaURLParser.Parsed,
+        allowAuthorizationPrompt: Bool
+    ) async throws -> MediaEntry {
+        logger.notice("fetch kind=\(parsed.kind.rawValue, privacy: .public) country=\(parsed.country, privacy: .public) id=\(parsed.id, privacy: .public) allowAuthPrompt=\(allowAuthorizationPrompt, privacy: .public)")
 
-        try await ensureAuthorized()
+        if allowAuthorizationPrompt {
+            try await ensureAuthorized()
+        } else {
+            let status = MusicAuthorization.currentStatus
+            guard status == .authorized else {
+                logger.notice("fetch skipped: Apple Music not authorized (status=\(status.rawValue, privacy: .public), prompt suppressed) kind=\(parsed.kind.rawValue, privacy: .public) id=\(parsed.id, privacy: .public)")
+                throw CatalogError.notAuthorized
+            }
+        }
 
         do {
             switch parsed.kind {
