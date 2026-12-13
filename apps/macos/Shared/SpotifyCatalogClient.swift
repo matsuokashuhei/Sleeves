@@ -43,18 +43,20 @@ enum SpotifyCatalogClient {
     /// parse済みのSpotify URLからエントリを作る。
     /// (1) oEmbedでタイトル+サムネイル、(2) ページHTMLのog:descriptionで
     /// アーティスト/キュレーター名を取る。og側が失敗してもoEmbedが
-    /// 取れていれば artist="" で縮退して返す
-    static func fetch(_ parsed: MediaURLParser.Parsed) async throws -> MediaEntry {
+    /// 取れていれば artist="" で縮退して返す。
+    /// - Parameter ignoreCache: true のときは URLRequest に `.reloadIgnoringLocalCacheData` を設定し
+    ///   古い HTTP キャッシュを回避する（プレイリスト自動・手動リフレッシュ用）。
+    static func fetch(_ parsed: MediaURLParser.Parsed, ignoreCache: Bool = false) async throws -> MediaEntry {
         let kind = parsed.kind.rawValue  // "album" | "playlist"
         let canonical = "https://open.spotify.com/\(kind)/\(parsed.id)"
-        logger.notice("fetch start kind=\(kind, privacy: .public) id=\(parsed.id, privacy: .public) url=\(canonical, privacy: .public)")
+        logger.notice("fetch start kind=\(kind, privacy: .public) id=\(parsed.id, privacy: .public) url=\(canonical, privacy: .public) ignoreCache=\(ignoreCache, privacy: .public)")
         do {
-            let oembed = try await fetchOEmbed(canonical: canonical)
+            let oembed = try await fetchOEmbed(canonical: canonical, ignoreCache: ignoreCache)
             // og:descriptionの取得失敗は致命的ではない — タイトルと
             // アートワークがあればレコードとして成立するのでartist=""で縮退する
             var artist = ""
             do {
-                artist = try await fetchArtist(canonical: canonical, kind: parsed.kind)
+                artist = try await fetchArtist(canonical: canonical, kind: parsed.kind, ignoreCache: ignoreCache)
             } catch {
                 logger.error("og:description fetch failed; artist degraded to empty id=\(parsed.id, privacy: .public): \(error.localizedDescription, privacy: .public)")
             }
@@ -79,14 +81,18 @@ enum SpotifyCatalogClient {
 
     /// oEmbedでタイトル+サムネイルURLを取得する。
     /// 非200はnotFound(ページが無い=解決不能)として扱う
-    private static func fetchOEmbed(canonical: String) async throws -> OEmbedResponse {
+    private static func fetchOEmbed(canonical: String, ignoreCache: Bool) async throws -> OEmbedResponse {
         var components = URLComponents(string: "https://open.spotify.com/oembed")!
         components.queryItems = [URLQueryItem(name: "url", value: canonical)]
         guard let url = components.url else {
             throw CatalogError.network("failed to build oEmbed URL")
         }
-        logger.notice("oEmbed GET \(url.absoluteString, privacy: .public)")
-        let (data, response) = try await URLSession.shared.data(from: url)
+        logger.notice("oEmbed GET \(url.absoluteString, privacy: .public) ignoreCache=\(ignoreCache, privacy: .public)")
+        var request = URLRequest(url: url)
+        if ignoreCache {
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+        }
+        let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw CatalogError.network("no HTTP response")
         }
@@ -104,11 +110,14 @@ enum SpotifyCatalogClient {
     /// 注意: ブラウザ系User-AgentだとJSシェル(ogタグ無し)が返る —
     /// og:タグはクローラー系/UA無し系のリクエストにだけ出る(2026-11-21実測)。
     /// そのためUAは非ブラウザのものを明示する
-    private static func fetchArtist(canonical: String, kind: MediaEntry.Kind) async throws -> String {
+    private static func fetchArtist(canonical: String, kind: MediaEntry.Kind, ignoreCache: Bool) async throws -> String {
         guard let url = URL(string: canonical) else {
             throw CatalogError.network("bad canonical URL")
         }
         var request = URLRequest(url: url)
+        if ignoreCache {
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+        }
         request.setValue("curl/8.0", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await URLSession.shared.data(for: request)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {

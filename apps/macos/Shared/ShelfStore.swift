@@ -42,6 +42,11 @@ final class ShelfStore: ObservableObject {
     /// セルの body が走るたびに同期ディスク読み込み+デコードしないためのもの。
     /// アートワークは全シェルフで共有するためキャッシュもstatic共有。
     private static var imageCache: [String: NSImage] = [:]
+    /// エントリ単位のキャッシュ世代カウンタ。
+    /// `invalidateImageCache(for:)` / `remove(_:)` でインクリメントし、
+    /// `artworkImage(for:)` の非同期ディスク読み込み中に世代が進んだ場合は
+    /// 古い読み込み結果をキャッシュへ書き戻さずに最新ファイルを再読込する。
+    private static var imageCacheGeneration: [String: Int] = [:]
 
     #if DEBUG
     /// 展示モード中に退避しておく本物の登録データ。
@@ -213,10 +218,60 @@ final class ShelfStore: ObservableObject {
 
     // MARK: - 編集 (メインスレッドで呼ぶこと)
 
+    /// このストアが現在展示モードで動作中か（Release ビルドでは常に false）
+    var isInShowcaseMode: Bool {
+        #if DEBUG
+        isShowcaseActive
+        #else
+        false
+        #endif
+    }
+
     /// 重複判定。IDはproviderごとの名前空間(SpotifyのIDとApple Musicの
     /// IDは実質衝突しないが、安い保険としてproviderも比較する)
     func contains(_ id: String, provider: MediaEntry.Provider) -> Bool {
         entries.contains { $0.id == id && $0.provider == provider }
+    }
+
+    /// 指定 `(provider, id)` の既存エントリを返す。存在しなければ nil
+    func entry(provider: MediaEntry.Provider, id: String) -> MediaEntry? {
+        entries.first { $0.id == id && $0.provider == provider }
+    }
+
+    /// リフレッシュで取得した最新メタデータをこのシェルフの該当エントリへ安全に反映する。
+    /// - 展示モード中は一切変更・保存しない。
+    /// - `slotIndex`, `addedAt`, `kind`, `provider`, `id`, `country`, `url` は既存エントリから維持する。
+    /// - メタデータに変化があれば `entries` を更新して `albums.json` を永続化する。
+    /// - `bumpArtworkRevision == true` の場合は `artworkRevision` を進めてジャケット再読込を促す。
+    func applyRefreshedMetadata(
+        _ fetched: MediaEntry,
+        preserveExistingArtworkURL: Bool,
+        bumpArtworkRevision: Bool
+    ) {
+        #if DEBUG
+        if isShowcaseActive {
+            Self.logger.notice("applyRefreshedMetadata skipped in showcase mode: shelf=\(self.shelfID, privacy: .public) id=\(fetched.id, privacy: .public)")
+            return
+        }
+        #endif
+        guard let index = entries.firstIndex(where: { $0.id == fetched.id && $0.provider == fetched.provider }) else {
+            return
+        }
+        let existing = entries[index]
+        let merged = PlaylistRefreshLogic.merge(
+            existing: existing,
+            fetched: fetched,
+            preserveExistingArtworkURL: preserveExistingArtworkURL
+        )
+        if merged.metadataChanged {
+            entries[index] = merged.entry
+            save()
+            Self.logger.notice("entry metadata updated: shelf=\(self.shelfID, privacy: .public) provider=\(existing.provider.rawValue, privacy: .public) id=\(existing.id, privacy: .public) slot=\(existing.slotIndex, privacy: .public) title='\(existing.title, privacy: .public)'->'\(merged.entry.title, privacy: .public)' artworkURLChanged=\(merged.artworkURLChanged, privacy: .public)")
+        }
+        if bumpArtworkRevision {
+            artworkRevision += 1
+            Self.logger.notice("artworkRevision bumped: shelf=\(self.shelfID, privacy: .public) id=\(existing.id, privacy: .public) revision=\(self.artworkRevision, privacy: .public)")
+        }
     }
 
     /// 追加パイプラインの結果。シェルフへのドラッグ&ドロップが
@@ -333,9 +388,9 @@ final class ShelfStore: ObservableObject {
 
     func remove(_ id: String) {
         entries.removeAll { $0.id == id }
-        // 削除したエントリのデコード済み画像もキャッシュから落とす
-        // (同じIDを後で追加し直した場合に古い画像が残らないように)
-        Self.imageCache.removeValue(forKey: id)
+        // 削除したエントリのデコード済み画像もキャッシュから落とし、世代も進める
+        // (同じIDを後で追加し直した場合や非同期読み込み中の古い画像が書き戻らないように)
+        Self.invalidateImageCache(for: id)
         #if DEBUG
         if isShowcaseActive {
             Self.logger.notice("showcase entry removed (in-memory only): shelf=\(self.shelfID, privacy: .public) id=\(id, privacy: .public) remaining=\(self.entries.count, privacy: .public)")
@@ -420,33 +475,101 @@ final class ShelfStore: ObservableObject {
     /// ジャケット画像を返す。初回のみバックグラウンドで読み込み・デコードし、
     /// 以降はメモリキャッシュを返す。読み込めない場合はキャッシュせず nil
     /// (後からダウンロードされるケースで再試行できるように)。
+    /// 非同期読み込み中に `invalidateImageCache(for:)` / `remove(_:)` が走った場合は
+    /// 世代カウンタの差分で検知し、古い読み込み結果をキャッシュへ書き戻さず最大 1 回再読込する。
     static func artworkImage(for entry: MediaEntry) async -> NSImage? {
         if let cached = imageCache[entry.id] { return cached }
         let path = artworkFileURL(for: entry).path
-        let image = await Task.detached(priority: .userInitiated) {
-            NSImage(contentsOfFile: path)
-        }.value
-        guard let image else { return nil }
-        imageCache[entry.id] = image
-        return image
+        for attempt in 0..<2 {
+            let generationBefore = imageCacheGeneration[entry.id] ?? 0
+            let image = await Task.detached(priority: .userInitiated) {
+                NSImage(contentsOfFile: path)
+            }.value
+            let generationAfter = imageCacheGeneration[entry.id] ?? 0
+            if generationAfter != generationBefore {
+                Self.logger.notice("artworkImage discarded stale read: id=\(entry.id, privacy: .public) gen=\(generationBefore, privacy: .public)->\(generationAfter, privacy: .public) attempt=\(attempt + 1, privacy: .public)")
+                if let cached = imageCache[entry.id] {
+                    return cached
+                }
+                continue
+            }
+            guard let image else { return nil }
+            imageCache[entry.id] = image
+            return image
+        }
+        return imageCache[entry.id]
     }
 
-    /// ネットワーク取得+ファイル書き込みをメインアクター外で行うため nonisolated。
-    nonisolated static func downloadArtwork(for entry: MediaEntry) async throws -> URL {
+    /// 共有デコード済み画像キャッシュから指定エントリを破棄し、世代カウンタを進める。
+    /// アートワーク上書き後や削除時に呼び、進行中の古い非同期読み込みがキャッシュ汚染するのを防ぐ。
+    static func invalidateImageCache(for entryID: String) {
+        let hadCached = imageCache.removeValue(forKey: entryID) != nil
+        let nextGeneration = (imageCacheGeneration[entryID] ?? 0) &+ 1
+        imageCacheGeneration[entryID] = nextGeneration
+        Self.logger.notice("imageCache invalidated: id=\(entryID, privacy: .public) hadCached=\(hadCached, privacy: .public) generation=\(nextGeneration, privacy: .public)")
+    }
+
+    /// ネットワークからアートワーク画像データを取得し、HTTP 2xx・非空・有効画像（NSImage）を検証して返す。
+    /// ディスク書込は行わないため、リフレッシュ経路では完了後に展示モード・エントリ残存を再確認してから書き込める。
+    nonisolated static func fetchValidatedArtworkData(
+        for entry: MediaEntry,
+        ignoreCache: Bool = true
+    ) async throws -> Data {
+        guard !entry.artworkURL.isEmpty, let url = URL(string: entry.artworkURL) else {
+            throw PlaybackEngine.PlaybackError.failed(String(localized: "No artwork URL."))
+        }
+        logger.notice("artwork download start: id=\(entry.id, privacy: .public) ignoreCache=\(ignoreCache, privacy: .public) url=\(entry.artworkURL, privacy: .public)")
+        var request = URLRequest(url: url)
+        if ignoreCache {
+            request.cachePolicy = .reloadIgnoringLocalCacheData
+        }
+        let (data, response) = try await URLSession.shared.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            logger.error("artwork download failed (no HTTP response): id=\(entry.id, privacy: .public) url=\(entry.artworkURL, privacy: .public)")
+            throw PlaybackEngine.PlaybackError.failed("Artwork download received no HTTP response.")
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            logger.error("artwork download failed (HTTP \(http.statusCode, privacy: .public)): id=\(entry.id, privacy: .public) url=\(entry.artworkURL, privacy: .public)")
+            throw PlaybackEngine.PlaybackError.failed("Artwork download failed with HTTP \(http.statusCode).")
+        }
+        guard !data.isEmpty,
+              let image = NSImage(data: data),
+              image.size.width > 0,
+              image.size.height > 0 else {
+            logger.error("artwork download failed (invalid image data, bytes=\(data.count, privacy: .public)): id=\(entry.id, privacy: .public) url=\(entry.artworkURL, privacy: .public)")
+            throw PlaybackEngine.PlaybackError.failed("Downloaded artwork data is not a valid image.")
+        }
+        logger.notice("artwork download ok: id=\(entry.id, privacy: .public) bytes=\(data.count, privacy: .public) size=\(Int(image.size.width), privacy: .public)x\(Int(image.size.height), privacy: .public)")
+        return data
+    }
+
+    /// 検証済みアートワーク画像データを `Artwork/<entry.id>.jpg` へ `.atomic` に書き込む。
+    nonisolated static func writeArtworkData(_ data: Data, for entry: MediaEntry) throws -> URL {
         let destination = artworkFileURL(for: entry)
         #if DEBUG
         if ShowcaseCatalog.isShowcaseEntry(entry) {
             return destination
         }
         #endif
-        if FileManager.default.fileExists(atPath: destination.path) { return destination }
-
-        guard !entry.artworkURL.isEmpty, let url = URL(string: entry.artworkURL) else {
-            throw PlaybackEngine.PlaybackError.failed(String(localized: "No artwork URL."))
-        }
-        let (data, _) = try await URLSession.shared.data(from: url)
         try data.write(to: destination, options: .atomic)
         return destination
+    }
+
+    /// ネットワーク取得+ファイル書き込みをメインアクター外で行うため nonisolated。
+    /// - Parameter force: false（既定）は既存ファイルがあればスキップ。true は既存ファイルがあっても
+    ///   `.reloadIgnoringLocalCacheData` で再取得し、HTTP 2xx・非空・有効画像（NSImage）を検証した上で
+    ///   `.atomic` に上書きする。検証失敗時は既存ファイルを破壊せずにエラーを投げる。
+    nonisolated static func downloadArtwork(for entry: MediaEntry, force: Bool = false) async throws -> URL {
+        let destination = artworkFileURL(for: entry)
+        #if DEBUG
+        if ShowcaseCatalog.isShowcaseEntry(entry) {
+            return destination
+        }
+        #endif
+        if !force, FileManager.default.fileExists(atPath: destination.path) { return destination }
+
+        let data = try await fetchValidatedArtworkData(for: entry, ignoreCache: true)
+        return try writeArtworkData(data, for: entry)
     }
 
     /// 不足しているアートワークをバックグラウンドで取得する。
