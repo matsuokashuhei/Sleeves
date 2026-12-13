@@ -179,30 +179,32 @@ struct ShelfView: View {
             } message: {
                 Text(addError ?? "")
             }
-        // 再生用ショートカット未インストールの案内。起動時チェックと
+        // 再生用ショートカット未インストール・更新の案内。起動時チェックと
         // 再生失敗(shortcutMissing)の両方から立つ。
-        // 「Install Shortcut…」で同梱 .shortcut を開き、Shortcutsアプリの
-        // インポート画面でユーザーに「Add Shortcut」を押してもらう
+        // 同梱 .shortcut を開き、Shortcutsアプリのインポート画面でユーザーに
+        // 「Add Shortcut」(既存置換時は「Replace」)を押してもらう
         // (サイレントにショートカットを作るAPIはOSに無い)
             .alert(
-                "Playback Shortcut Required",
+                shortcutAlertTitle,
                 isPresented: $showShortcutAlert
             ) {
-                Button("Install Shortcut…") {
-                    Self.logger.notice("install shortcut clicked")
+                Button(shortcutAlertActionTitle) {
+                    let promptLabel = shortcutPromptLogLabel
+                    Self.logger.notice("shortcut alert action clicked: prompt=\(promptLabel, privacy: .public)")
                     Task {
                         do {
                             try await ShortcutInstaller.shared.install()
+                            Self.logger.notice("shortcut alert action completed: prompt=\(promptLabel, privacy: .public)")
                         } catch {
-                            Self.logger.error("shortcut install failed: \(error.localizedDescription, privacy: .public)")
+                            Self.logger.error("shortcut alert action failed: prompt=\(promptLabel, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
                         }
                     }
                 }
                 Button("Later", role: .cancel) {
-                    Self.logger.notice("shortcut install deferred")
+                    Self.logger.notice("shortcut alert deferred: prompt=\(self.shortcutPromptLogLabel, privacy: .public)")
                 }
             } message: {
-                Text("Album playback uses a Shortcuts shortcut named \"Sleeves Playback\", which isn't installed yet. Install it and click \"Add Shortcut\" in the Shortcuts app window that opens.")
+                shortcutAlertMessage
             }
         // シェルフ自体の削除確認。コンテキストメニューの「Delete Shelf…」から。
             .alert(
@@ -224,6 +226,7 @@ struct ShelfView: View {
             .onChange(of: shortcutInstaller.installRequest) { _, _ in
                 // nil === nil(窓未アタッチ+アプリ非アクティブ)を避けるため明示的に取る
                 guard let window = windowBox.window, window === NSApp.keyWindow else { return }
+                Self.logger.notice("shortcut alert presented: shelf=\(self.shelfID, privacy: .public) prompt=\(self.shortcutPromptLogLabel, privacy: .public)")
                 showShortcutAlert = true
             }
         // アラート(削除確認など)を出している間はchromeを自動で隠さない
@@ -363,6 +366,40 @@ struct ShelfView: View {
     /// 確認/エラー系のアラートを出しているか(chromeの自動非表示を止める条件)
     private var hasModalAlert: Bool {
         pendingShelfDelete || addError != nil || showShortcutAlert
+    }
+
+    private var shortcutPromptLogLabel: String {
+        shortcutInstaller.pendingPrompt?.logDescription ?? "install(nil)"
+    }
+
+    private var shortcutAlertTitle: LocalizedStringKey {
+        switch shortcutInstaller.pendingPrompt {
+        case .updateLegacy, .updateVersion:
+            return "Playback Shortcut Update Available"
+        case .install, nil:
+            return "Playback Shortcut Required"
+        }
+    }
+
+    private var shortcutAlertActionTitle: LocalizedStringKey {
+        switch shortcutInstaller.pendingPrompt {
+        case .updateLegacy, .updateVersion:
+            return "Update Shortcut…"
+        case .install, nil:
+            return "Install Shortcut…"
+        }
+    }
+
+    @ViewBuilder
+    private var shortcutAlertMessage: some View {
+        switch shortcutInstaller.pendingPrompt {
+        case .updateLegacy(let legacyName):
+            Text("Album playback is currently using an older shortcut named \"\(legacyName)\". Update to add \"Sleeves Playback\" with the new name and icon, then click \"Add Shortcut\" in the Shortcuts app window that opens. You can delete the old shortcut afterward if you no longer need it.")
+        case .updateVersion:
+            Text("A new version of the \"Sleeves Playback\" shortcut with an updated icon is available. Update it and click \"Add Shortcut\" (then \"Replace\" if prompted) in the Shortcuts app window that opens.")
+        case .install, nil:
+            Text("Album playback uses a Shortcuts shortcut named \"Sleeves Playback\", which isn't installed yet. Install it and click \"Add Shortcut\" in the Shortcuts app window that opens.")
+        }
     }
 
     /// 確認済みのシェルフ削除。データを消してウィンドウを閉じる

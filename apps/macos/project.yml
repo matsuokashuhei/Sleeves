@@ -51,6 +51,7 @@ targets:
       - Shared/OnboardingModel.swift
       - Shared/InAppPlaybackModel.swift
       - Shared/PlaylistRefreshLogic.swift
+      - Shared/ShortcutUpdatePolicy.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.cacheandbuffer.Sleeves.tests
