@@ -98,6 +98,11 @@ struct SettingsView: View {
                         Section {
                             AppIconPicker()
                         }
+                        // 再生用ショートカットはアプリ全体共通の設定なので
+                        // store(フォーカス中シェルフ)が無くても出す
+                        Section {
+                            PlaybackShortcutSection()
+                        }
                         #if DEBUG
                         // 展示モード切替(Debugビルド専用・アプリ全体共通)
                         Section {
@@ -1372,5 +1377,200 @@ private struct OutsideClickDismissMonitor: NSViewRepresentable {
 
     static func dismantleNSView(_ nsView: FlippedView, coordinator: Coordinator) {
         coordinator.teardown()
+    }
+}
+
+/// 再生用ショートカット(「Sleeves Playback」)の状態表示とインストール/更新/再インストールUI(Generalペイン)。
+/// アプリ全体共通の設定なのでShelfStoreは要求しない(フォーカス中シェルフが無くても操作できる)。
+/// 設定画面の表示時およびアプリがアクティブに戻ったタイミング(Shortcutsアプリでインポート後に
+/// 戻ってきたとき)に最新状態を再照会する。
+private struct PlaybackShortcutSection: View {
+
+    private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "UI")
+
+    @ObservedObject private var installer = ShortcutInstaller.shared
+    @State private var isInstalling = false
+    @State private var isOpeningShortcuts = false
+    @State private var isChecking = false
+    @State private var checkFailed = false
+    @State private var activeCheckCount = 0
+    @State private var errorMessage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center, spacing: 12) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Playback Shortcut")
+                    statusLine
+                }
+                Spacer()
+                Button(actionButtonTitle) {
+                    triggerInstall()
+                }
+                .disabled(isInstalling)
+            }
+
+            if let detailText = statusDetailView {
+                detailText
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            if !installer.remainingLegacyNames.isEmpty {
+                Divider()
+                HStack(alignment: .center, spacing: 12) {
+                    Text("Old shortcut still installed: \(installer.remainingLegacyNames.joined(separator: ", ")). You can delete it in the Shortcuts app (select it and press ⌘⌫).")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Open Shortcuts…") {
+                        openShortcutsApp()
+                    }
+                    .disabled(isOpeningShortcuts)
+                }
+            }
+
+            if let errorMessage {
+                Text(errorMessage)
+                    .font(.caption)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .onAppear {
+            refreshShortcutStatus(reason: "appear")
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            refreshShortcutStatus(reason: "didBecomeActive")
+        }
+    }
+
+    @ViewBuilder
+    private var statusLine: some View {
+        switch installer.status {
+        case nil:
+            if !isChecking && checkFailed {
+                HStack(spacing: 4) {
+                    Image(systemName: "questionmark.circle.fill")
+                        .foregroundStyle(.secondary)
+                    Text("Status unavailable")
+                        .foregroundStyle(.secondary)
+                }
+                .font(.callout)
+            } else {
+                Text("Checking…")
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+        case .upToDate:
+            HStack(spacing: 4) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                Text("Installed")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.callout)
+        case .legacyOnly, .outdatedVersion:
+            HStack(spacing: 4) {
+                Image(systemName: "arrow.triangle.2.circlepath.circle.fill")
+                    .foregroundStyle(.orange)
+                Text("Update available")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.callout)
+        case .missing:
+            HStack(spacing: 4) {
+                Image(systemName: "exclamationmark.circle.fill")
+                    .foregroundStyle(.orange)
+                Text("Not installed")
+                    .foregroundStyle(.secondary)
+            }
+            .font(.callout)
+        }
+    }
+
+    private var actionButtonTitle: LocalizedStringKey {
+        switch installer.status {
+        case .legacyOnly, .outdatedVersion:
+            return "Update Shortcut…"
+        case .upToDate:
+            return "Reinstall Shortcut…"
+        case .missing, nil:
+            return "Install Shortcut…"
+        }
+    }
+
+    private var statusDetailView: Text? {
+        switch installer.status {
+        case .legacyOnly(let legacyName):
+            return Text("Currently using \"\(legacyName)\". Update to switch to \"Sleeves Playback\" with the new icon.")
+        case .outdatedVersion:
+            return Text("A newer version of \"Sleeves Playback\" with an updated icon is available.")
+        case .missing:
+            return Text("Required for playing Apple Music albums.")
+        case .upToDate:
+            return Text("\"Sleeves Playback\" is ready for Apple Music album playback.")
+        case nil:
+            if !isChecking && checkFailed {
+                return Text("Unable to check installed shortcuts. You can still install it.")
+            }
+            return nil
+        }
+    }
+
+    private func refreshShortcutStatus(reason: String) {
+        Self.logger.notice("settings: refreshing playback shortcut status reason=\(reason, privacy: .public)")
+        activeCheckCount += 1
+        isChecking = true
+        Task {
+            let result = await installer.refreshStatus()
+            activeCheckCount = max(0, activeCheckCount - 1)
+            isChecking = activeCheckCount > 0
+            if result != nil {
+                checkFailed = false
+            } else if !isChecking {
+                checkFailed = (installer.status == nil)
+                if checkFailed {
+                    Self.logger.error("settings: playback shortcut status unavailable reason=\(reason, privacy: .public)")
+                }
+            }
+        }
+    }
+
+    private func triggerInstall() {
+        let statusLog = installer.status?.logDescription ?? "nil"
+        Self.logger.notice("settings: playback shortcut action clicked status=\(statusLog, privacy: .public)")
+        errorMessage = nil
+        isInstalling = true
+        Task {
+            defer { isInstalling = false }
+            do {
+                try await installer.install()
+                Self.logger.notice("settings: playback shortcut install opened OK status=\(statusLog, privacy: .public)")
+                refreshShortcutStatus(reason: "post-install")
+            } catch {
+                Self.logger.error("settings: playback shortcut install failed status=\(statusLog, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+
+    private func openShortcutsApp() {
+        let legacyList = installer.remainingLegacyNames.joined(separator: ", ")
+        Self.logger.notice("settings: open shortcuts clicked remainingLegacy=\(legacyList, privacy: .public)")
+        errorMessage = nil
+        isOpeningShortcuts = true
+        Task {
+            defer { isOpeningShortcuts = false }
+            do {
+                try await installer.openShortcutsApp()
+                Self.logger.notice("settings: open shortcuts opened OK remainingLegacy=\(legacyList, privacy: .public)")
+            } catch {
+                Self.logger.error("settings: open shortcuts failed remainingLegacy=\(legacyList, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
+                errorMessage = error.localizedDescription
+            }
+        }
     }
 }

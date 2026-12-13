@@ -22,7 +22,7 @@ enum PlaybackEngine {
     /// 前に作成・インストール済みのショートカットを拾うための後方互換。
     /// "Sleevesで再生" は新名での手動作成名。
     static let shortcutNameCandidates = [
-        "Sleeves Playback",
+        ShortcutUpdatePolicy.bundledShortcutName,
         "Sleevesで再生",
         "Records Playback",
         "Recordsで再生",

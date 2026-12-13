@@ -8686,6 +8686,785 @@
           }
         }
       }
+    },
+    "\"Sleeves Playback\" is ready for Apple Music album playback." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Sleeves Playback“ ist für die Wiedergabe von Apple Music-Alben bereit."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Sleeves Playback» está listo para reproducir álbumes de Apple Music."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Sleeves Playback » est prêt pour la lecture d’albums Apple Music."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「Sleeves Playback」はApple Musicのアルバム再生に対応しています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "\"Sleeves Playback\"으로 Apple Music 앨범을 재생할 준비가 되었습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Sleeves Playback”已准备好播放 Apple Music 专辑。"
+          }
+        }
+      }
+    },
+    "A new version of the \"Sleeves Playback\" shortcut with an updated icon is available. Update it and click \"Add Shortcut\" (then \"Replace\" if prompted) in the Shortcuts app window that opens." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine neue Version des Kurzbefehls „Sleeves Playback“ mit aktualisiertem Symbol ist verfügbar. Aktualisiere ihn und klicke im sich öffnenden Fenster der Kurzbefehle-App auf „Kurzbefehl hinzufügen“ (und bei Bedarf auf „Ersetzen“)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay disponible una nueva versión del atajo «Sleeves Playback» con un icono actualizado. Actualízalo y haz clic en «Añadir atajo» (y luego en «Reemplazar» si se te solicita) en la ventana de la app Atajos que se abra."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une nouvelle version du raccourci « Sleeves Playback » avec une icône mise à jour est disponible. Mettez-le à jour et cliquez sur « Ajouter un raccourci » (puis sur « Remplacer » si demandé) dans la fenêtre de l’app Raccourcis qui s’ouvre."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイコンを更新した新しいバージョンの「Sleeves Playback」ショートカットが利用可能です。更新して、開いたショートカットAppのウィンドウで「ショートカットを追加」（既存置換の確認が出たら「置き換える」）をクリックしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아이콘이 업데이트된 새 버전의 \"Sleeves Playback\" 단축어를 사용할 수 있습니다. 업데이트한 후 열리는 단축어 앱 창에서 \"단축어 추가\"(기존 항목 대치 확인이 나오면 \"대치\")를 클릭하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含更新图标的新版本“Sleeves Playback”快捷指令已推出。请更新，然后在打开的“快捷指令”App窗口中点击“添加快捷指令”（如提示替换现有项，请点击“替换”）。"
+          }
+        }
+      }
+    },
+    "A newer version of \"Sleeves Playback\" with an updated icon is available." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine neuere Version von „Sleeves Playback“ mit aktualisiertem Symbol ist verfügbar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hay disponible una versión más reciente de «Sleeves Playback» con un icono actualizado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une version plus récente de « Sleeves Playback » avec une icône mise à jour est disponible."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アイコンを更新した新しいバージョンの「Sleeves Playback」が利用可能です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "아이콘이 업데이트된 새 버전의 \"Sleeves Playback\"을 사용할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "包含更新图标的新版本“Sleeves Playback”已可用。"
+          }
+        }
+      }
+    },
+    "Album playback is currently using an older shortcut named \"%@\". Update to add \"Sleeves Playback\" with the new name and icon, then click \"Add Shortcut\" in the Shortcuts app window that opens. You can delete the old shortcut afterward if you no longer need it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Albumwiedergabe verwendet derzeit einen älteren Kurzbefehl namens „%@“. Aktualisiere, um „Sleeves Playback“ mit dem neuen Namen und Symbol hinzuzufügen, und klicke im sich öffnenden Fenster der Kurzbefehle-App auf „Kurzbefehl hinzufügen“. Danach kannst du den alten Kurzbefehl löschen, wenn du ihn nicht mehr benötigst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La reproducción de álbumes usa actualmente un atajo anterior llamado «%@». Actualiza para añadir «Sleeves Playback» con el nuevo nombre e icono y haz clic en «Añadir atajo» en la ventana de la app Atajos que se abra. Después podrás eliminar el atajo anterior si ya no lo necesitas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture d’album utilise actuellement un ancien raccourci nommé « %@ ». Mettez à jour pour ajouter « Sleeves Playback » avec le nouveau nom et la nouvelle icône, puis cliquez sur « Ajouter un raccourci » dans la fenêtre de l’app Raccourcis qui s’ouvre. Vous pourrez ensuite supprimer l’ancien raccourci si vous n’en avez plus besoin."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アルバムの再生には現在、旧名のショートカット「%@」が使われています。新しい名前とアイコンの「Sleeves Playback」を追加するには更新して、開いたショートカットAppのウィンドウで「ショートカットを追加」をクリックしてください。移行後、古いショートカットは不要であれば削除して問題ありません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "앨범 재생에 현재 이전 이름의 단축어 \"%@\"이(가) 사용되고 있습니다. 새 이름과 아이콘이 적용된 \"Sleeves Playback\"을 추가하려면 업데이트한 후 열리는 단축어 앱 창에서 \"단축어 추가\"를 클릭하세요. 이후 이전 단축어가 더 이상 필요하지 않으면 삭제해도 됩니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专辑播放当前使用的是旧名称的快捷指令“%@”。请更新以添加采用新名称和图标的“Sleeves Playback”，然后在打开的“快捷指令”App窗口中点击“添加快捷指令”。完成后，如不再需要旧快捷指令可将其删除。"
+          }
+        }
+      }
+    },
+    "Bundled shortcut file not found." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mitgelieferte Kurzbefehl-Datei wurde nicht gefunden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontró el archivo de atajo incluido."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de raccourci intégré est introuvable."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "同梱のショートカットファイルが見つかりませんでした。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "내장된 단축어 파일을 찾을 수 없습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未找到内置的快捷指令文件。"
+          }
+        }
+      }
+    },
+    "Checking…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird geprüft…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comprobando…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認中…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인 중…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在检查…"
+          }
+        }
+      }
+    },
+    "Currently using \"%@\". Update to switch to \"Sleeves Playback\" with the new icon." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Derzeit wird „%@“ verwendet. Aktualisiere, um zu „Sleeves Playback“ mit dem neuen Symbol zu wechseln."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usando actualmente «%@». Actualiza para cambiar a «Sleeves Playback» con el nuevo icono."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise actuellement « %@ ». Mettez à jour pour passer à « Sleeves Playback » avec la nouvelle icône."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在は「%@」を使用中です。更新すると新しいアイコンの「Sleeves Playback」へ切り替えられます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "현재 \"%@\"을(를) 사용 중입니다. 업데이트하여 새 아이콘의 \"Sleeves Playback\"으로 전환하세요."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前正在使用“%@”。更新以切换到带有新图标的“Sleeves Playback”。"
+          }
+        }
+      }
+    },
+    "Installed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instalado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済み"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설치됨"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装"
+          }
+        }
+      }
+    },
+    "Not installed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht installiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No instalado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non installé"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未インストール"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설치되지 않음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "未安装"
+          }
+        }
+      }
+    },
+    "Playback Shortcut" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wiedergabe-Kurzbefehl"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo de reproducción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Raccourci de lecture"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生用ショートカット"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재생용 단축어"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放快捷指令"
+          }
+        }
+      }
+    },
+    "Playback Shortcut Update Available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update für Wiedergabe-Kurzbefehl verfügbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización disponible del atajo de reproducción"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour du raccourci de lecture disponible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "再生用ショートカットのアップデートがあります"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재생용 단축어 업데이트 가능"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有可用的播放快捷指令更新"
+          }
+        }
+      }
+    },
+    "Reinstall Shortcut…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehl erneut installieren…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinstalar atajo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réinstaller le raccourci…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショートカットを再インストール…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단축어 다시 설치…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新安装快捷指令…"
+          }
+        }
+      }
+    },
+    "Required for playing Apple Music albums." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erforderlich für die Wiedergabe von Apple Music-Alben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Necesario para reproducir álbumes de Apple Music."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Requis pour lire des albums Apple Music."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Musicのアルバム再生に必要です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music 앨범을 재생하는 데 필요합니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放 Apple Music 专辑需要此快捷指令。"
+          }
+        }
+      }
+    },
+    "Update Shortcut…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehl aktualisieren…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizar atajo…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre à jour le raccourci…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショートカットを更新…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단축어 업데이트…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更新快捷指令…"
+          }
+        }
+      }
+    },
+    "Update available" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update verfügbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualización disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mise à jour disponible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートあり"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 가능"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "有可用更新"
+          }
+        }
+      }
+    },
+    "Status unavailable" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Status nicht verfügbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Estado no disponible"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "État indisponible"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "状態を確認できません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "상태를 확인할 수 없음"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法获取状态"
+          }
+        }
+      }
+    },
+    "Unable to check installed shortcuts. You can still install it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installierte Kurzbefehle konnten nicht geprüft werden. Du kannst ihn trotzdem installieren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron comprobar los atajos instalados. Aún puedes instalarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de vérifier les raccourcis installés. Vous pouvez tout de même l’installer."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "インストール済みのショートカットを確認できませんでしたが、このままインストールできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "설치된 단축어를 확인할 수 없습니다. 계속 설치할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法检查已安装的快捷指令，但你仍可直接安装。"
+          }
+        }
+      }
+    },
+    "Old shortcut still installed: %@. You can delete it in the Shortcuts app (select it and press ⌘⌫)." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alter Kurzbefehl noch installiert: %@. Du kannst ihn in der Kurzbefehle-App löschen (auswählen und ⌘⌫ drücken)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajo anterior aún instalado: %@. Puedes eliminarlo en la app Atajos (selecciónalo y pulsa ⌘⌫)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ancien raccourci toujours installé : %@. Vous pouvez le supprimer dans l’app Raccourcis (sélectionnez-le puis appuyez sur ⌘⌫)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "古いショートカットが残っています: %@。不要なため、ショートカットAppで選択して ⌘⌫ で削除できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이전 단축어가 아직 남아 있습니다: %@. 단축어 앱에서 선택한 뒤 ⌘⌫를 눌러 삭제할 수 있습니다."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧快捷指令仍已安装：%@。你可以在“快捷指令”App中选中它并按 ⌘⌫ 删除。"
+          }
+        }
+      }
+    },
+    "Open Shortcuts…" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kurzbefehle öffnen…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Atajos…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir Raccourcis…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ショートカットを開く…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "단축어 열기…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开快捷指令…"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"
