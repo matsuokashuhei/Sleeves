@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - main
+    tags:
+      - "v*"
+      - "release/*"
+      - "release-*"
     paths:
       - "apps/web/site/**"
       - ".github/workflows/web-deploy.yml"
@@ -36,7 +40,7 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             echo "branch=pr-${{ github.event.pull_request.number }}" >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.ref }}" = "refs/heads/main" ]; then
+          elif [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.ref_type }}" = "tag" ]; then
             echo "branch=main" >> "$GITHUB_OUTPUT"
           else
             echo "branch=preview-${{ github.run_id }}" >> "$GITHUB_OUTPUT"
