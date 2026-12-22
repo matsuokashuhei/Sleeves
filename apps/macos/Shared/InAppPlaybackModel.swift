@@ -246,3 +246,135 @@ enum AppleScriptTimeoutWrapper {
         }
     }
 }
+
+/// Result of starting playback via `PlaybackEngine.play(_:)`.
+enum PlaybackStartOutcome: String, Equatable, Sendable {
+    /// Requested track/album/playlist playback was initiated normally.
+    case started
+    /// Spotify free-tier paused ad (`spotify:ad:...`) was resumed instead of switching tracks.
+    case spotifyAdResumed
+}
+
+/// Pure helper for building Spotify playback AppleScript.
+///
+/// On Spotify's free tier, `play track "<uri>"` is silently ignored while an
+/// advertisement (`spotify:ad:...`) is paused to prevent ad skipping. Calling
+/// `play` resumes the paused ad instead.
+enum SpotifyPlaybackScript {
+    static let adTrackIDPrefix = "spotify:ad:"
+    static let adResumedResult = "ad-resumed"
+    static let trackStartedResult = "track-started"
+
+    static func makePlayScript(uri: String) -> String {
+        let escapedURI = uri
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return """
+        tell application "Spotify"
+            set currentTrackID to ""
+            try
+                set v to id of current track
+                if v is not missing value then set currentTrackID to v as text
+            end try
+            if currentTrackID starts with "\(adTrackIDPrefix)" then
+                play
+                return "\(adResumedResult)"
+            else
+                play track "\(escapedURI)"
+                return "\(trackStartedResult)"
+            end if
+        end tell
+        """
+    }
+
+    static func parsePlayOutcome(_ scriptOutput: String?) -> PlaybackStartOutcome {
+        let trimmed = scriptOutput?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed == adResumedResult ? .spotifyAdResumed : .started
+    }
+}
+
+/// Pure state-matching and transition policy for Spotify playback, including
+/// free-tier ad playback where `album of current track` is empty (`nil`).
+enum SpotifyPlaybackPolicy {
+    struct StartResolution: Equatable, Sendable {
+        let activeEntry: MediaEntry
+        let shouldClearPending: Bool
+        let shouldPrimeAlbumTitle: Bool
+        let restoredPreviousSpotifyEntry: Bool
+    }
+
+    /// Determines whether a Spotify entry is currently playing based on observed
+    /// playback state, reported album title, and Sleeves' active entry ID.
+    static func isEntryPlayingNow(
+        entry: MediaEntry,
+        spotifyPlaying: Bool,
+        currentAlbumTitle: String?,
+        activeEntryID: String?
+    ) -> Bool {
+        guard entry.provider == .spotify, spotifyPlaying else {
+            return false
+        }
+        switch entry.kind {
+        case .album:
+            return currentAlbumTitle == entry.title
+                || (currentAlbumTitle == nil && activeEntryID == entry.id)
+        case .playlist:
+            return activeEntryID == entry.id
+        }
+    }
+
+    /// Resolves `activeEntry`, pending state, and optimistic album-title priming
+    /// after `PlaybackEngine.play(_:)` succeeds.
+    static func resolveStart(
+        requestedEntry: MediaEntry,
+        previousActiveEntry: MediaEntry?,
+        outcome: PlaybackStartOutcome
+    ) -> StartResolution {
+        switch outcome {
+        case .started:
+            return StartResolution(
+                activeEntry: requestedEntry,
+                shouldClearPending: false,
+                shouldPrimeAlbumTitle: requestedEntry.provider == .spotify && requestedEntry.kind == .album,
+                restoredPreviousSpotifyEntry: false
+            )
+        case .spotifyAdResumed:
+            if let previous = previousActiveEntry, previous.provider == .spotify {
+                return StartResolution(
+                    activeEntry: previous,
+                    shouldClearPending: true,
+                    shouldPrimeAlbumTitle: false,
+                    restoredPreviousSpotifyEntry: true
+                )
+            }
+            return StartResolution(
+                activeEntry: requestedEntry,
+                shouldClearPending: false,
+                shouldPrimeAlbumTitle: false,
+                restoredPreviousSpotifyEntry: false
+            )
+        }
+    }
+
+    /// Returns `true` when Spotify reports a concrete non-empty album title that
+    /// differs from the active Spotify album entry (and that entry is not pending
+    /// playback confirmation). Clearing stale `activeEntry` prevents the previous
+    /// album from lighting up again when an ad (`album == nil`) starts later.
+    static func shouldClearActiveEntryForExternalAlbumChange(
+        activeEntry: MediaEntry?,
+        observedAlbumTitle: String?,
+        pendingEntryID: String?
+    ) -> Bool {
+        guard let activeEntry,
+              activeEntry.provider == .spotify,
+              activeEntry.kind == .album,
+              let observedAlbumTitle,
+              !observedAlbumTitle.isEmpty,
+              observedAlbumTitle != activeEntry.title,
+              pendingEntryID != activeEntry.id
+        else {
+            return false
+        }
+        return true
+    }
+}

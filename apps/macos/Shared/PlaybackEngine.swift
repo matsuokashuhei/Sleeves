@@ -23,15 +23,19 @@ enum PlaybackEngine {
     }
 
     /// 種類に応じて再生する
-    static func play(_ entry: MediaEntry) async throws {
+    @discardableResult
+    static func play(_ entry: MediaEntry) async throws -> PlaybackStartOutcome {
         logger.notice("play() start provider=\(entry.provider.rawValue, privacy: .public) kind=\(entry.kind.rawValue, privacy: .public) url=\(entry.url, privacy: .public)")
+        let outcome: PlaybackStartOutcome
         switch entry.provider {
         case .appleMusic:
             try await PlaylistPlayer.play(entry)
+            outcome = .started
         case .spotify:
-            try await playSpotify(entry)
+            outcome = try await playSpotify(entry)
         }
-        logger.notice("play() requested OK")
+        logger.notice("play() requested OK outcome=\(outcome.rawValue, privacy: .public)")
+        return outcome
     }
 
     private static let musicBundleID = "com.apple.Music"
@@ -500,9 +504,11 @@ enum PlaybackEngine {
 
     /// Spotify.appで `spotify:<kind>:<id>` のURIを再生する。
     /// アルバムもプレイリストも `play track` で再生できる(実機検証済み)。
-    /// 未起動時は `NSWorkspace` で起動し AppleEvent 準備完了を待ってから `play track` を送る。
+    /// ただし無料プランで広告 (`spotify:ad:...`) が一時停止中の場合は `play track` が
+    /// 広告スキップ防止のためサイレント無視されるため、`play` で広告を再開する。
+    /// 未起動時は `NSWorkspace` で起動し AppleEvent 準備完了を待ってから再生スクリプトを送る。
     /// 未インストール・起動タイムアウト・コマンド失敗は `PlaybackError.failed`。
-    private static func playSpotify(_ entry: MediaEntry) async throws {
+    private static func playSpotify(_ entry: MediaEntry) async throws -> PlaybackStartOutcome {
         // 本アプリ内プレイヤーとMusicアプリが再生中なら先に止める
         // (二重再生の防止。PlaylistPlayer.playと対称)
         PlaylistPlayer.stop()
@@ -510,11 +516,15 @@ enum PlaybackEngine {
         if !isApplicationRunning(bundleIdentifier: spotifyBundleID) {
             try await launchSpotifyAndWaitUntilReady()
         }
-        let script = "tell application \"Spotify\" to play track \"spotify:\(entry.kind.rawValue):\(entry.id)\""
-        try await runAppleScript(
+        let uri = "spotify:\(entry.kind.rawValue):\(entry.id)"
+        let script = SpotifyPlaybackScript.makePlayScript(uri: uri)
+        let result = try await runAppleScript(
             script,
             label: "playSpotify",
             timeoutSeconds: AppleScriptTimeoutWrapper.defaultControlTimeoutSeconds
         )
+        let outcome = SpotifyPlaybackScript.parsePlayOutcome(result)
+        logger.notice("playSpotify: result=\(result ?? "(nil)", privacy: .public) outcome=\(outcome.rawValue, privacy: .public) uri=\(uri, privacy: .public)")
+        return outcome
     }
 }

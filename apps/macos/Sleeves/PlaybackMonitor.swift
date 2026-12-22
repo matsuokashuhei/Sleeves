@@ -127,16 +127,12 @@ final class PlaybackMonitor: ObservableObject {
                 return inAppPlaying && activeEntryID == entry.id
             }
         case .spotify:
-            switch entry.kind {
-            case .album:
-                // AppleScriptからは再生中トラックのアルバム名が取れるので
-                // Musicアプリと同じくタイトル一致で判定する
-                return spotifyPlaying && currentSpotifyAlbumTitle == entry.title
-            case .playlist:
-                // AppleScriptから再生コンテキスト(プレイリストURI)は
-                // 取れないため、in-app playlistと同じactiveEntryID方式
-                return spotifyPlaying && activeEntryID == entry.id
-            }
+            return SpotifyPlaybackPolicy.isEntryPlayingNow(
+                entry: entry,
+                spotifyPlaying: spotifyPlaying,
+                currentAlbumTitle: currentSpotifyAlbumTitle,
+                activeEntryID: activeEntryID
+            )
         }
     }
 
@@ -213,6 +209,20 @@ final class PlaybackMonitor: ObservableObject {
             sinfo = nil
             if spotifyPlaying { spotifyPlaying = false }
             if currentSpotifyAlbumTitle != nil { currentSpotifyAlbumTitle = nil }
+        }
+
+        // Spotify側で外部操作により別アルバムへ切り替わっていたら古い activeEntry を
+        // クリアし、その後の広告 (album == nil) で旧アルバムが誤再点灯するのを防ぐ
+        if SpotifyPlaybackPolicy.shouldClearActiveEntryForExternalAlbumChange(
+            activeEntry: activeEntry,
+            observedAlbumTitle: sinfo?.album,
+            pendingEntryID: pendingEntryID
+        ) {
+            Self.logger.notice(
+                "Spotify switched externally to album '\(sinfo?.album ?? "", privacy: .public)'; clearing stale activeEntry='\(self.activeEntry?.title ?? "", privacy: .public)'"
+            )
+            activeEntry = nil
+            activeEntryID = nil
         }
 
         let visibleEntries = openVisibleEntries
@@ -623,6 +633,7 @@ final class PlaybackMonitor: ObservableObject {
             syncInAppPlaybackState()
         } else {
             Self.logger.notice("play \(entry.title, privacy: .public)")
+            let previousActiveEntry = activeEntry
             if entry.provider == .spotify {
                 spotifyPausedDismissed = false
             } else {
@@ -640,18 +651,36 @@ final class PlaybackMonitor: ObservableObject {
             pendingEntry = entry
             pendingEntryID = entry.id
             pendingSince = Date()
+            let outcome: PlaybackStartOutcome
             do {
-                try await PlaybackEngine.play(entry)
+                outcome = try await PlaybackEngine.play(entry)
             } catch {
                 clearPending()
                 throw error
             }
-            activeEntry = entry
-            activeEntryID = entry.id
+            let resolution = SpotifyPlaybackPolicy.resolveStart(
+                requestedEntry: entry,
+                previousActiveEntry: previousActiveEntry,
+                outcome: outcome
+            )
+            activeEntry = resolution.activeEntry
+            activeEntryID = resolution.activeEntry.id
+            if resolution.shouldClearPending {
+                clearPending()
+            }
+            if resolution.restoredPreviousSpotifyEntry {
+                Self.logger.notice(
+                    "Spotify ad resumed; kept activeEntry='\(resolution.activeEntry.title, privacy: .public)' instead of switching to '\(entry.title, privacy: .public)'"
+                )
+            } else if outcome == .spotifyAdResumed {
+                Self.logger.notice(
+                    "Spotify ad resumed from idle; tracking activeEntry='\(resolution.activeEntry.title, privacy: .public)' without priming album title"
+                )
+            }
             syncInAppPlaybackState()
             // Spotifyアルバムはポーリングが追いつくまで再生中タイトルを
-            // 先に入れておく(pending→再生中の見た目の繋ぎ)
-            if entry.provider == .spotify, entry.kind == .album {
+            // 先に入れておく(pending→再生中の見た目の繋ぎ。広告再開時は仮代入しない)
+            if resolution.shouldPrimeAlbumTitle {
                 currentSpotifyAlbumTitle = entry.title
             }
         }
