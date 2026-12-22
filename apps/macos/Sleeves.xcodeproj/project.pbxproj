@@ -56,10 +56,8 @@
 		CC1D776C8576AEF88AFA4A01 /* ShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DC6D43E127302A017ECFCC3 /* ShelfStore.swift */; };
 		CC38EAB7D761246F761F7A3D /* OnboardingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 688C4EDCC2F2E326CF16219C /* OnboardingTests.swift */; };
 		CC3BBA667473DD165696E5EC /* ShareDestinationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B857A8A62CE4A619D4C8382 /* ShareDestinationTests.swift */; };
-		CF31AB839A9F454C2D70EC1B /* Sleeves Playback.shortcut in Resources */ = {isa = PBXBuildFile; fileRef = 28CD90CC9146332D9652C19A /* Sleeves Playback.shortcut */; };
 		D621FF72C61F733A2EC78B6F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C55C08BFCEF7D777250CF115 /* Assets.xcassets */; };
 		D91D27FB4B76F211A99BB382 /* NowPlayingPillView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B4A8D1B1AA55BFE7F943B8C /* NowPlayingPillView.swift */; };
-		DBE67BF58F811E2080728CF3 /* ShortcutInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D69F2681A2A30997B8BC05D /* ShortcutInstaller.swift */; };
 		DDABF234814C3FDE69E7A83E /* SpotifyCatalogClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A325F4CB2533AF599532FA7 /* SpotifyCatalogClient.swift */; };
 		E2212A64E8471BBC35455810 /* ShowcaseMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */; };
 		E540364A4E59BF9CF365B764 /* ShelfShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50AD9960C77F8436E947F99 /* ShelfShareView.swift */; };
@@ -77,7 +75,6 @@
 		16A4E3D03C23A31A2E74EC67 /* RingWearPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RingWearPlugin.swift; sourceTree = "<group>"; };
 		16BAD216837A72A5E7D86F25 /* PlaybackMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackMonitor.swift; sourceTree = "<group>"; };
 		1E90202CD008FCAD8D992A07 /* AppIconManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconManager.swift; sourceTree = "<group>"; };
-		28CD90CC9146332D9652C19A /* Sleeves Playback.shortcut */ = {isa = PBXFileReference; path = "Sleeves Playback.shortcut"; sourceTree = "<group>"; };
 		333C11AB6C03887645FBD8FE /* ShelfPluginModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfPluginModel.swift; sourceTree = "<group>"; };
 		3539282E2D00D87494F193BB /* MediaEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaEntry.swift; sourceTree = "<group>"; };
 		37EC8BF4FEAE187E8EB4FDE1 /* Sleeves.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Sleeves.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -85,7 +82,6 @@
 		41FF7290D02AD8F11BF6048F /* WoodMaterial.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WoodMaterial.swift; sourceTree = "<group>"; };
 		479DDC8C2F2E386F64AEF5EE /* OnboardingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingModel.swift; sourceTree = "<group>"; };
 		4C79D0C8B123222CEDDB7821 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
-		4D69F2681A2A30997B8BC05D /* ShortcutInstaller.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShortcutInstaller.swift; sourceTree = "<group>"; };
 		53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfSettings.swift; sourceTree = "<group>"; };
 		56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconImageProcessor.swift; sourceTree = "<group>"; };
 		5A68BF0B3EFB56E7A67F01AC /* EdgeWearPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeWearPlugin.swift; sourceTree = "<group>"; };
@@ -165,7 +161,6 @@
 				333C11AB6C03887645FBD8FE /* ShelfPluginModel.swift */,
 				53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */,
 				9DC6D43E127302A017ECFCC3 /* ShelfStore.swift */,
-				4D69F2681A2A30997B8BC05D /* ShortcutInstaller.swift */,
 				AD1244DE182653689F107D8C /* ShowcaseCatalog.swift */,
 				EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */,
 				8A325F4CB2533AF599532FA7 /* SpotifyCatalogClient.swift */,
@@ -239,7 +234,6 @@
 				9D083D74A069253F8439FEA6 /* SettingsView.swift */,
 				B50AD9960C77F8436E947F99 /* ShelfShareView.swift */,
 				89450E30E25685549753D22E /* ShelfView.swift */,
-				28CD90CC9146332D9652C19A /* Sleeves Playback.shortcut */,
 				076C38BF58785AB29A881D36 /* SleevesApp.swift */,
 				AEED9E0059C2F2F2C6310524 /* SocialShareServices.swift */,
 				746AFC0300C12CB0FE1CF9E9 /* WindowGlass.swift */,
@@ -350,7 +344,6 @@
 				A57621AFD02F86992E7D0CA1 /* Fraunces-SemiBold.ttf in Resources */,
 				30B84BA64C52BAD9C2413A33 /* InfoPlist.xcstrings in Resources */,
 				4AE494D244CC9639A447F3BC /* Localizable.xcstrings in Resources */,
-				CF31AB839A9F454C2D70EC1B /* Sleeves Playback.shortcut in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -411,7 +404,6 @@
 				E540364A4E59BF9CF365B764 /* ShelfShareView.swift in Sources */,
 				CC1D776C8576AEF88AFA4A01 /* ShelfStore.swift in Sources */,
 				749DACE5D49DB33ED66025CF /* ShelfView.swift in Sources */,
-				DBE67BF58F811E2080728CF3 /* ShortcutInstaller.swift in Sources */,
 				6189E5ADE16F4EA01A2AC4D8 /* ShowcaseCatalog.swift in Sources */,
 				E2212A64E8471BBC35455810 /* ShowcaseMode.swift in Sources */,
 				6042B95FB6550EC9501498DC /* SleeveGlossPlugin.swift in Sources */,
@@ -440,7 +432,7 @@
 				INFOPLIST_FILE = Sleeves/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Sleeves;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Used to control playback and check currently playing albums in Apple Music, Spotify, and Shortcuts.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Used to control playback and check currently playing albums in Apple Music and Spotify.";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Used to fetch albums and playlists from the Apple Music catalog and play them.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -462,7 +454,7 @@
 				INFOPLIST_FILE = Sleeves/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Sleeves;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
-				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Used to control playback and check currently playing albums in Apple Music, Spotify, and Shortcuts.";
+				INFOPLIST_KEY_NSAppleEventsUsageDescription = "Used to control playback and check currently playing albums in Apple Music and Spotify.";
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Used to fetch albums and playlists from the Apple Music catalog and play them.";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

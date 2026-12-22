@@ -2,9 +2,10 @@
 //  NowPlayingPillView.swift
 //  Sleeves
 //
-//  Floating Liquid Glass Now Playing pill for Apple Music (albums & in-app
-//  playlists) and Spotify playback. Owns its own PlaybackMonitor observation
-//  so ShelfView does not re-render on playback state changes.
+//  Floating Liquid Glass Now Playing pill for Apple Music (in-app albums &
+//  playlists, external Music.app) and Spotify playback. Owns its own
+//  PlaybackMonitor observation so ShelfView does not re-render on playback
+//  state changes.
 //
 
 import AppKit
@@ -40,7 +41,7 @@ struct NowPlayingPillOverlay: View {
     var body: some View {
         Group {
             if let context = displayedContext {
-                let musicKitArtwork = context.track.source == .appleMusicPlaylist ? monitor.currentInAppArtwork : nil
+                let musicKitArtwork = context.track.source == .appleMusicInApp ? monitor.currentInAppArtwork : nil
                 NowPlayingPillContent(
                     track: context.track,
                     matchedEntry: context.matchedEntry,

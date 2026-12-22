@@ -3,8 +3,9 @@
 //  Sleeves
 //
 //  Unified domain model, external player output parsing, entry matching,
-//  and pure state resolution for Apple Music (album & in-app playlist) and
-//  Spotify playback. Shared between the app target and SleevesTests.
+//  and pure state resolution for Apple Music (in-app albums & playlists,
+//  external Music.app) and Spotify playback. Shared between the app target
+//  and SleevesTests.
 //
 
 import Foundation
@@ -12,8 +13,11 @@ import MusicKit
 
 /// Playback source driving the floating Now Playing pill.
 enum NowPlayingSource: String, Equatable, Sendable {
-    case appleMusicAlbum
-    case appleMusicPlaylist
+    /// In-app MusicKit `ApplicationMusicPlayer` (Apple Music albums & playlists).
+    case appleMusicInApp
+    /// External `Music.app` (monitored and controlled via AppleScript).
+    case musicApp
+    /// External `Spotify.app` (monitored and controlled via AppleScript).
     case spotify
 }
 
@@ -63,7 +67,7 @@ struct NowPlayingTrack: Equatable, Sendable {
             return nil
         }
         switch source {
-        case .appleMusicAlbum:
+        case .musicApp:
             return entries.first(where: {
                 $0.provider == .appleMusic && $0.kind == .album && $0.title == albumTitle
             })
@@ -71,7 +75,7 @@ struct NowPlayingTrack: Equatable, Sendable {
             return entries.first(where: {
                 $0.provider == .spotify && $0.kind == .album && $0.title == albumTitle
             })
-        case .appleMusicPlaylist:
+        case .appleMusicInApp:
             return nil
         }
     }
@@ -115,7 +119,7 @@ enum NowPlayingState: Equatable, Sendable {
         activeEntryID: String?,
         track: NowPlayingTrack?
     ) -> NowPlayingState {
-        guard let track, track.source == .appleMusicPlaylist else {
+        guard let track, track.source == .appleMusicInApp else {
             return .inactive
         }
         if let activeEntryID, track.entryID != activeEntryID {
@@ -212,5 +216,33 @@ struct ExternalNowPlayingInfo: Equatable, Sendable {
             artist: artist,
             artworkURL: artworkURL
         )
+    }
+}
+
+/// Pure helper for wrapping AppleScript source with an explicit `with timeout`
+/// block so unresponsive external players never block for AppleScript's
+/// default 120-second timeout.
+enum AppleScriptTimeoutWrapper {
+    static let defaultControlTimeoutSeconds = 10
+    static let defaultPollTimeoutSeconds = 4
+
+    static func wrap(_ source: String, timeoutSeconds: Int) -> String {
+        let clamped = max(1, timeoutSeconds)
+        return """
+        with timeout of \(clamped) seconds
+        \(source)
+        end timeout
+        """
+    }
+
+    /// Returns `true` for AppleScript errors that will not resolve by retrying
+    /// (TCC Automation permission denied `-1743`, App Sandbox privilege error `-10004`).
+    static func isNonTransientError(_ errorNumber: Int?) -> Bool {
+        switch errorNumber {
+        case -1743, -10004:
+            return true
+        default:
+            return false
+        }
     }
 }

@@ -33,7 +33,7 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Sleeves
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
         INFOPLIST_KEY_NSAppleMusicUsageDescription: Used to fetch albums and playlists from the Apple Music catalog and play them.
-        INFOPLIST_KEY_NSAppleEventsUsageDescription: Used to control playback and check currently playing albums in Apple Music, Spotify, and Shortcuts.
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: Used to control playback and check currently playing albums in Apple Music and Spotify.
   SleevesTests:
     type: bundle.unit-test
     platform: macOS

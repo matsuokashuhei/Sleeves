@@ -11,7 +11,7 @@ import Combine
 import MusicKit
 import os
 
-/// Musicアプリ(アルバム)・本アプリ内プレイヤー(プレイリスト)・Spotify.appの
+/// 本アプリ内プレイヤー(Apple Music アルバム/プレイリスト)・外部Musicアプリ・Spotify.appの
 /// 再生状態を監視し、どのエントリが再生中かおよび統合Now Playing状態を追跡する。
 @MainActor
 final class PlaybackMonitor: ObservableObject {
@@ -35,7 +35,7 @@ final class PlaybackMonitor: ObservableObject {
     @Published private(set) var currentAlbumTitle: String?
     /// Spotify.appで再生中のアルバム名(`album of current track`)
     @Published private(set) var currentSpotifyAlbumTitle: String?
-    /// 自分が最後に鳴らしたエントリのID(プレイリスト表示用)
+    /// 自分が最後に鳴らしたエントリのID(in-app Apple Music / Spotifyプレイリスト表示用)
     @Published private(set) var activeEntryID: String?
     /// 再生を要求したが、実際の再生開始がまだ観測できていないエントリのID。
     /// 要求してから再生が始まるまでの間も停止アイコンを表示するために使う。
@@ -121,7 +121,8 @@ final class PlaybackMonitor: ObservableObject {
         case .appleMusic:
             switch entry.kind {
             case .album:
-                return musicAppPlaying && currentAlbumTitle == entry.title
+                return (inAppPlaying && activeEntryID == entry.id)
+                    || (musicAppPlaying && currentAlbumTitle == entry.title)
             case .playlist:
                 return inAppPlaying && activeEntryID == entry.id
             }
@@ -250,19 +251,10 @@ final class PlaybackMonitor: ObservableObject {
         guard let info, info.state == .playing || info.state == .paused else {
             return .inactive
         }
-        let matchingActiveID: String?
-        if let active = activeEntry,
-           active.provider == .appleMusic,
-           active.kind == .album,
-           info.album == nil || info.album == active.title {
-            matchingActiveID = active.id
-        } else {
-            matchingActiveID = nil
-        }
 
         guard let track = NowPlayingTrack.make(
-            source: .appleMusicAlbum,
-            entryID: matchingActiveID,
+            source: .musicApp,
+            entryID: nil,
             albumTitle: info.album,
             title: info.trackTitle ?? info.album,
             subtitle: info.artist,
@@ -275,8 +267,7 @@ final class PlaybackMonitor: ObservableObject {
         case .playing:
             return .playing(track)
         case .paused:
-            let ownsActiveAlbum = activeEntry?.provider == .appleMusic && activeEntry?.kind == .album
-            if ownsActiveAlbum || track.matchingEntry(in: visibleEntries) != nil {
+            if track.matchingEntry(in: visibleEntries) != nil {
                 return .paused(track)
             }
             return .inactive
@@ -343,16 +334,16 @@ final class PlaybackMonitor: ObservableObject {
     private func syncInAppPlaybackState() {
         let player = ApplicationMusicPlayer.shared
         let status = player.state.playbackStatus
-        let isActiveInAppPlaylist = activeEntry?.provider == .appleMusic && activeEntry?.kind == .playlist
+        let isActiveInApp = activeEntry?.provider == .appleMusic
         let pendingAllowsInApp = pendingEntry == nil
-            || (pendingEntry?.provider == .appleMusic && pendingEntry?.kind == .playlist)
+            || pendingEntry?.provider == .appleMusic
         let allowUnownedInApp = activeEntry == nil
             && pendingAllowsInApp
             && status == .playing
             && !musicAppPlaying
             && !spotifyPlaying
 
-        guard isActiveInAppPlaylist || allowUnownedInApp else {
+        guard isActiveInApp || allowUnownedInApp else {
             if inAppPlaying {
                 inAppPlaying = false
             }
@@ -369,7 +360,8 @@ final class PlaybackMonitor: ObservableObject {
             inAppPlaying = newInAppPlaying
         }
 
-        let resolvedEntryID = isActiveInAppPlaylist ? activeEntryID : nil
+        let resolvedEntryID = isActiveInApp ? activeEntryID : nil
+        let resolvedAlbumTitle = (isActiveInApp && activeEntry?.kind == .album) ? activeEntry?.title : nil
         let currentEntry = player.queue.currentEntry
         let track: NowPlayingTrack?
         if let currentEntry {
@@ -387,9 +379,9 @@ final class PlaybackMonitor: ObservableObject {
                 nil
             }
             track = NowPlayingTrack.make(
-                source: .appleMusicPlaylist,
+                source: .appleMusicInApp,
                 entryID: resolvedEntryID,
-                albumTitle: nil,
+                albumTitle: resolvedAlbumTitle,
                 title: currentEntry.title,
                 subtitle: currentEntry.subtitle,
                 fallbackArtist: songArtistName,
@@ -427,10 +419,10 @@ final class PlaybackMonitor: ObservableObject {
         case .playing(let track):
             Self.logger.notice("nowPlaying pause requested: source=\(track.source.rawValue, privacy: .public) title=\(track.title, privacy: .public)")
             switch track.source {
-            case .appleMusicPlaylist:
+            case .appleMusicInApp:
                 PlaylistPlayer.pause()
                 syncInAppPlaybackState()
-            case .appleMusicAlbum:
+            case .musicApp:
                 Task {
                     await PlaybackEngine.toggleMusicPlayPause()
                     await self.refresh()
@@ -444,7 +436,7 @@ final class PlaybackMonitor: ObservableObject {
         case .paused(let track):
             Self.logger.notice("nowPlaying resume requested: source=\(track.source.rawValue, privacy: .public) title=\(track.title, privacy: .public)")
             switch track.source {
-            case .appleMusicPlaylist:
+            case .appleMusicInApp:
                 Task {
                     do {
                         try await PlaylistPlayer.resume()
@@ -453,7 +445,7 @@ final class PlaybackMonitor: ObservableObject {
                     }
                     self.syncInAppPlaybackState()
                 }
-            case .appleMusicAlbum:
+            case .musicApp:
                 Task {
                     await PlaybackEngine.toggleMusicPlayPause()
                     await self.refresh()
@@ -477,7 +469,7 @@ final class PlaybackMonitor: ObservableObject {
         }
         Self.logger.notice("nowPlaying skipNext requested: source=\(track.source.rawValue, privacy: .public)")
         switch track.source {
-        case .appleMusicPlaylist:
+        case .appleMusicInApp:
             Task {
                 do {
                     try await PlaylistPlayer.skipToNext()
@@ -486,7 +478,7 @@ final class PlaybackMonitor: ObservableObject {
                 }
                 self.syncInAppPlaybackState()
             }
-        case .appleMusicAlbum:
+        case .musicApp:
             Task {
                 await PlaybackEngine.nextMusicTrack()
                 await self.refresh()
@@ -506,7 +498,7 @@ final class PlaybackMonitor: ObservableObject {
         }
         Self.logger.notice("nowPlaying skipPrevious requested: source=\(track.source.rawValue, privacy: .public)")
         switch track.source {
-        case .appleMusicPlaylist:
+        case .appleMusicInApp:
             Task {
                 do {
                     try await PlaylistPlayer.skipToPrevious()
@@ -515,7 +507,7 @@ final class PlaybackMonitor: ObservableObject {
                 }
                 self.syncInAppPlaybackState()
             }
-        case .appleMusicAlbum:
+        case .musicApp:
             Task {
                 await PlaybackEngine.previousMusicTrack()
                 await self.refresh()
@@ -534,17 +526,17 @@ final class PlaybackMonitor: ObservableObject {
             return
         }
         Self.logger.notice("nowPlaying stop requested: source=\(track.source.rawValue, privacy: .public) activeEntryID=\(self.activeEntryID ?? "nil", privacy: .public)")
-        clearPending()
-        activeEntry = nil
-        activeEntryID = nil
         switch track.source {
-        case .appleMusicPlaylist:
+        case .appleMusicInApp:
+            clearPending()
+            activeEntry = nil
+            activeEntryID = nil
             PlaylistPlayer.stop()
             inAppState = .inactive
             if currentInAppArtwork != nil { currentInAppArtwork = nil }
             updateUnifiedNowPlayingState()
             Task { await self.refresh() }
-        case .appleMusicAlbum:
+        case .musicApp:
             musicAppState = .inactive
             updateUnifiedNowPlayingState()
             Task {
@@ -552,6 +544,11 @@ final class PlaybackMonitor: ObservableObject {
                 await self.refresh()
             }
         case .spotify:
+            clearPending()
+            if activeEntry?.provider == .spotify {
+                activeEntry = nil
+                activeEntryID = nil
+            }
             spotifyPausedDismissed = true
             spotifyState = .inactive
             updateUnifiedNowPlayingState()
@@ -563,12 +560,12 @@ final class PlaybackMonitor: ObservableObject {
     }
 
     /// 表示枚数の縮小などでアクティブなエントリが非表示になった場合に
-    /// in-app再生(プレイリスト)を止める。
+    /// in-app再生(Apple Music アルバム/プレイリスト)を止める。
     /// 非表示スロットには停止UIが無いため、放置するとアプリを終了するまで
-    /// 止められない。Musicアプリ側のアルバム再生はMusicアプリから止められるので対象外。
+    /// 止められない。外部Musicアプリ側の再生はMusicアプリから止められるので対象外。
     /// 複数シェルフがあるので、どれかのシェルフで表示されていれば止めない。
     func stopIfActiveEntryHidden() {
-        let isInAppPaused = nowPlayingState.isPaused && nowPlayingState.track?.source == .appleMusicPlaylist
+        let isInAppPaused = inAppState.isPaused
         guard inAppPlaying || isInAppPaused, let id = activeEntryID else { return }
         let visibleIDs = ShelfManager.shared.allVisibleEntryIDs
         guard !visibleIDs.contains(id) else { return }
@@ -591,31 +588,37 @@ final class PlaybackMonitor: ObservableObject {
 
         if isCurrent(entry) {
             Self.logger.notice("stop \(entry.title, privacy: .public)")
-            // Clear pending before stop so a throwing stop() can't leak the icon.
-            // Known limitation: album playback is fire-and-forget (shortcuts://run-shortcut),
-            // so it may still start seconds later — observed state then flips back to stop.
-            if pendingEntry?.id == entry.id { clearPending() }
-            try await PlaybackEngine.stop(entry)
-            activeEntry = nil
-            activeEntryID = nil
+            let wasPending = pendingEntry?.id == entry.id
+            if wasPending { clearPending() }
             switch entry.provider {
             case .appleMusic:
-                if entry.kind == .album {
-                    musicAppState = .inactive
-                } else {
+                let isPlayingInApp = (inAppPlaying && activeEntryID == entry.id) || wasPending
+                let isPlayingInMusicApp = entry.kind == .album
+                    && musicAppPlaying
+                    && currentAlbumTitle == entry.title
+                if isPlayingInApp {
+                    try await PlaybackEngine.stop(entry)
+                    activeEntry = nil
+                    activeEntryID = nil
                     inAppState = .inactive
+                    if currentInAppArtwork != nil { currentInAppArtwork = nil }
+                }
+                if isPlayingInMusicApp {
+                    await PlaybackEngine.stopMusicApp()
+                    musicAppState = .inactive
                 }
             case .spotify:
+                try await PlaybackEngine.stop(entry)
+                activeEntry = nil
+                activeEntryID = nil
                 spotifyPausedDismissed = true
                 spotifyState = .inactive
             }
             syncInAppPlaybackState()
         } else if entry.provider == .appleMusic,
-                  entry.kind == .playlist,
-                  nowPlayingState.isPaused,
-                  nowPlayingState.track?.source == .appleMusicPlaylist,
+                  inAppState.isPaused,
                   activeEntryID == entry.id {
-            Self.logger.notice("resume paused playlist \(entry.title, privacy: .public)")
+            Self.logger.notice("resume paused in-app \(entry.kind.rawValue, privacy: .public) \(entry.title, privacy: .public)")
             try await PlaylistPlayer.resume()
             syncInAppPlaybackState()
         } else {
@@ -626,7 +629,7 @@ final class PlaybackMonitor: ObservableObject {
                 spotifyPausedDismissed = true
                 spotifyState = .inactive
             }
-            if !(entry.provider == .appleMusic && entry.kind == .playlist) {
+            if entry.provider != .appleMusic {
                 activeEntry = nil
                 activeEntryID = nil
                 if inAppPlaying { inAppPlaying = false }
@@ -646,11 +649,9 @@ final class PlaybackMonitor: ObservableObject {
             activeEntry = entry
             activeEntryID = entry.id
             syncInAppPlaybackState()
-            // アルバムはポーリングが追いつくまで再生中タイトルを
+            // Spotifyアルバムはポーリングが追いつくまで再生中タイトルを
             // 先に入れておく(pending→再生中の見た目の繋ぎ)
-            if entry.provider == .appleMusic, entry.kind == .album {
-                currentAlbumTitle = entry.title
-            } else if entry.provider == .spotify, entry.kind == .album {
+            if entry.provider == .spotify, entry.kind == .album {
                 currentSpotifyAlbumTitle = entry.title
             }
         }

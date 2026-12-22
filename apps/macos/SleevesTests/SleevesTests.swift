@@ -1367,6 +1367,7 @@ struct AppSandboxAppleEventsTests {
         )
         #expect(exceptions.contains("com.apple.Music"))
         #expect(exceptions.contains("com.spotify.client"))
+        #expect(!exceptions.contains("com.apple.shortcuts.events"))
     }
 }
 
@@ -1400,7 +1401,7 @@ struct NowPlayingModelTests {
 
     @Test func subtitleTrimsWhitespaceAndPrefersExplicitSubtitle() {
         let track = NowPlayingTrack.make(
-            source: .appleMusicPlaylist,
+            source: .appleMusicInApp,
             entryID: "pl.123",
             albumTitle: nil,
             title: "  Midnight Groove ",
@@ -1408,7 +1409,7 @@ struct NowPlayingModelTests {
             fallbackArtist: "Fallback Artist",
             artworkURL: sampleArtworkURL
         )
-        #expect(track?.source == .appleMusicPlaylist)
+        #expect(track?.source == .appleMusicInApp)
         #expect(track?.entryID == "pl.123")
         #expect(track?.title == "Midnight Groove")
         #expect(track?.subtitle == "The Night Owls")
@@ -1417,7 +1418,7 @@ struct NowPlayingModelTests {
 
     @Test func subtitleFallsBackToArtistAndTitleFallsBackToAlbum() {
         let fromNilSubtitle = NowPlayingTrack.make(
-            source: .appleMusicPlaylist,
+            source: .appleMusicInApp,
             entryID: "pl.123",
             albumTitle: nil,
             title: "Track A",
@@ -1428,7 +1429,7 @@ struct NowPlayingModelTests {
         #expect(fromNilSubtitle?.subtitle == "Artist A")
 
         let fromBlankSubtitle = NowPlayingTrack.make(
-            source: .appleMusicPlaylist,
+            source: .appleMusicInApp,
             entryID: "pl.123",
             albumTitle: nil,
             title: "Track B",
@@ -1439,7 +1440,7 @@ struct NowPlayingModelTests {
         #expect(fromBlankSubtitle?.subtitle == "Artist B")
 
         let titleFromAlbum = NowPlayingTrack.make(
-            source: .appleMusicAlbum,
+            source: .musicApp,
             entryID: nil,
             albumTitle: "  Kind of Blue ",
             title: "   ",
@@ -1452,7 +1453,7 @@ struct NowPlayingModelTests {
         #expect(titleFromAlbum?.subtitle == nil)
 
         let emptyBoth = NowPlayingTrack.make(
-            source: .appleMusicAlbum,
+            source: .musicApp,
             entryID: nil,
             albumTitle: " ",
             title: nil,
@@ -1533,18 +1534,28 @@ struct NowPlayingModelTests {
         let spotifyPlaylist = makeEntry(id: "sp.pl.1", provider: .spotify, kind: .playlist, title: "Shared Title")
         let entries = [appleAlbum, applePlaylist, spotifyAlbum, spotifyPlaylist]
 
-        let byID = NowPlayingTrack(
-            source: .appleMusicPlaylist,
+        let inAppPlaylistByID = NowPlayingTrack(
+            source: .appleMusicInApp,
             entryID: "pl.1",
             albumTitle: "Shared Title",
             title: "Song",
             subtitle: nil,
             artworkURL: nil
         )
-        #expect(byID.matchingEntry(in: entries)?.id == "pl.1")
+        #expect(inAppPlaylistByID.matchingEntry(in: entries)?.id == "pl.1")
+
+        let inAppAlbumByID = NowPlayingTrack(
+            source: .appleMusicInApp,
+            entryID: "am.1",
+            albumTitle: "Shared Title",
+            title: "Song",
+            subtitle: nil,
+            artworkURL: nil
+        )
+        #expect(inAppAlbumByID.matchingEntry(in: entries)?.id == "am.1")
 
         let missingID = NowPlayingTrack(
-            source: .appleMusicAlbum,
+            source: .musicApp,
             entryID: "am.other",
             albumTitle: "Shared Title",
             title: "Song",
@@ -1553,15 +1564,15 @@ struct NowPlayingModelTests {
         )
         #expect(missingID.matchingEntry(in: entries) == nil)
 
-        let appleByAlbum = NowPlayingTrack(
-            source: .appleMusicAlbum,
+        let musicAppByAlbum = NowPlayingTrack(
+            source: .musicApp,
             entryID: nil,
             albumTitle: "Shared Title",
             title: "Song",
             subtitle: nil,
             artworkURL: nil
         )
-        #expect(appleByAlbum.matchingEntry(in: entries)?.id == "am.1")
+        #expect(musicAppByAlbum.matchingEntry(in: entries)?.id == "am.1")
 
         let spotifyByAlbum = NowPlayingTrack(
             source: .spotify,
@@ -1573,22 +1584,22 @@ struct NowPlayingModelTests {
         )
         #expect(spotifyByAlbum.matchingEntry(in: entries)?.id == "sp.1")
 
-        let playlistWithoutID = NowPlayingTrack(
-            source: .appleMusicPlaylist,
+        let inAppWithoutID = NowPlayingTrack(
+            source: .appleMusicInApp,
             entryID: nil,
             albumTitle: "Shared Title",
             title: "Song",
             subtitle: nil,
             artworkURL: nil
         )
-        #expect(playlistWithoutID.matchingEntry(in: entries) == nil)
+        #expect(inAppWithoutID.matchingEntry(in: entries) == nil)
     }
 
     // MARK: - NowPlayingState.resolveInApp & resolveUnified
 
     @Test func resolveInAppTransitionsAcrossPlaybackStatuses() {
-        let track = NowPlayingTrack(
-            source: .appleMusicPlaylist,
+        let playlistTrack = NowPlayingTrack(
+            source: .appleMusicInApp,
             entryID: "pl.123",
             albumTitle: nil,
             title: "Song 1",
@@ -1599,49 +1610,77 @@ struct NowPlayingModelTests {
         let playing = NowPlayingState.resolveInApp(
             playbackStatus: .playing,
             activeEntryID: "pl.123",
-            track: track
+            track: playlistTrack
         )
-        #expect(playing == .playing(track))
+        #expect(playing == .playing(playlistTrack))
         #expect(playing.isPlaying)
         #expect(!playing.isPaused)
-        #expect(playing.track == track)
+        #expect(playing.track == playlistTrack)
 
         let paused = NowPlayingState.resolveInApp(
             playbackStatus: .paused,
             activeEntryID: "pl.123",
-            track: track
+            track: playlistTrack
         )
-        #expect(paused == .paused(track))
+        #expect(paused == .paused(playlistTrack))
         #expect(!paused.isPlaying)
         #expect(paused.isPaused)
-        #expect(paused.track == track)
+        #expect(paused.track == playlistTrack)
+
+        let albumTrack = NowPlayingTrack(
+            source: .appleMusicInApp,
+            entryID: "1440842296",
+            albumTitle: "Brown Sugar",
+            title: "Lady",
+            subtitle: "D'Angelo",
+            artworkURL: sampleArtworkURL
+        )
+        #expect(NowPlayingState.resolveInApp(
+            playbackStatus: .playing,
+            activeEntryID: "1440842296",
+            track: albumTrack
+        ) == .playing(albumTrack))
+        #expect(NowPlayingState.resolveInApp(
+            playbackStatus: .paused,
+            activeEntryID: "1440842296",
+            track: albumTrack
+        ) == .paused(albumTrack))
 
         for inactiveStatus: MusicPlayer.PlaybackStatus in [.stopped, .interrupted, .seekingForward, .seekingBackward] {
             let resolved = NowPlayingState.resolveInApp(
                 playbackStatus: inactiveStatus,
                 activeEntryID: "pl.123",
-                track: track
+                track: playlistTrack
             )
             #expect(resolved == .inactive)
         }
 
-        #expect(NowPlayingState.resolveInApp(playbackStatus: .paused, activeEntryID: nil, track: track) == .inactive)
-        #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: "pl.other", track: track) == .inactive)
+        let externalMusicTrack = NowPlayingTrack(
+            source: .musicApp,
+            entryID: nil,
+            albumTitle: "Brown Sugar",
+            title: "Lady",
+            subtitle: "D'Angelo",
+            artworkURL: nil
+        )
+        #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: nil, track: externalMusicTrack) == .inactive)
+        #expect(NowPlayingState.resolveInApp(playbackStatus: .paused, activeEntryID: nil, track: playlistTrack) == .inactive)
+        #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: "pl.other", track: playlistTrack) == .inactive)
         #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: "pl.123", track: nil) == .inactive)
     }
 
     @Test func resolveUnifiedFollowsDeterministicPriority() {
         let inAppTrack = NowPlayingTrack(
-            source: .appleMusicPlaylist,
-            entryID: "pl.1",
-            albumTitle: nil,
-            title: "Playlist Song",
+            source: .appleMusicInApp,
+            entryID: "1440842296",
+            albumTitle: "Brown Sugar",
+            title: "In-App Song",
             subtitle: "A",
             artworkURL: nil
         )
         let musicTrack = NowPlayingTrack(
-            source: .appleMusicAlbum,
-            entryID: "am.1",
+            source: .musicApp,
+            entryID: nil,
             albumTitle: "Album",
             title: "Album Song",
             subtitle: "B",
@@ -1700,5 +1739,46 @@ struct NowPlayingModelTests {
             musicApp: .inactive,
             spotify: .inactive
         ) == .inactive)
+    }
+
+    // MARK: - AppleScriptTimeoutWrapper
+
+    @Test func appleScriptTimeoutWrapperWrapsBodyAndClampsNonPositiveTimeout() {
+        let singleLine = AppleScriptTimeoutWrapper.wrap(
+            #"tell application "Spotify" to playpause"#,
+            timeoutSeconds: 10
+        )
+        #expect(singleLine == """
+        with timeout of 10 seconds
+        tell application "Spotify" to playpause
+        end timeout
+        """)
+
+        let multiLine = AppleScriptTimeoutWrapper.wrap(
+            "line1\nline2",
+            timeoutSeconds: AppleScriptTimeoutWrapper.defaultPollTimeoutSeconds
+        )
+        #expect(multiLine == """
+        with timeout of 4 seconds
+        line1
+        line2
+        end timeout
+        """)
+
+        let clampedZero = AppleScriptTimeoutWrapper.wrap("return 1", timeoutSeconds: 0)
+        #expect(clampedZero.hasPrefix("with timeout of 1 seconds\n"))
+        #expect(clampedZero.hasSuffix("\nend timeout"))
+
+        let clampedNegative = AppleScriptTimeoutWrapper.wrap("return 1", timeoutSeconds: -5)
+        #expect(clampedNegative.hasPrefix("with timeout of 1 seconds\n"))
+    }
+
+    @Test func appleScriptNonTransientErrorDetection() {
+        #expect(AppleScriptTimeoutWrapper.isNonTransientError(-1743))
+        #expect(AppleScriptTimeoutWrapper.isNonTransientError(-10004))
+        #expect(!AppleScriptTimeoutWrapper.isNonTransientError(-1712))
+        #expect(!AppleScriptTimeoutWrapper.isNonTransientError(-600))
+        #expect(!AppleScriptTimeoutWrapper.isNonTransientError(0))
+        #expect(!AppleScriptTimeoutWrapper.isNonTransientError(nil))
     }
 }
