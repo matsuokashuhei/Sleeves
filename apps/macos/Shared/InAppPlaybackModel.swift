@@ -3,8 +3,9 @@
 //  Sleeves
 //
 //  Unified domain model, external player output parsing, entry matching,
-//  and pure state resolution for Apple Music (album & in-app playlist) and
-//  Spotify playback. Shared between the app target and SleevesTests.
+//  and pure state resolution for Apple Music (in-app albums & playlists,
+//  external Music.app) and Spotify playback. Shared between the app target
+//  and SleevesTests.
 //
 
 import Foundation
@@ -12,8 +13,11 @@ import MusicKit
 
 /// Playback source driving the floating Now Playing pill.
 enum NowPlayingSource: String, Equatable, Sendable {
-    case appleMusicAlbum
-    case appleMusicPlaylist
+    /// In-app MusicKit `ApplicationMusicPlayer` (Apple Music albums & playlists).
+    case appleMusicInApp
+    /// External `Music.app` (monitored and controlled via AppleScript).
+    case musicApp
+    /// External `Spotify.app` (monitored and controlled via AppleScript).
     case spotify
 }
 
@@ -63,7 +67,7 @@ struct NowPlayingTrack: Equatable, Sendable {
             return nil
         }
         switch source {
-        case .appleMusicAlbum:
+        case .musicApp:
             return entries.first(where: {
                 $0.provider == .appleMusic && $0.kind == .album && $0.title == albumTitle
             })
@@ -71,7 +75,7 @@ struct NowPlayingTrack: Equatable, Sendable {
             return entries.first(where: {
                 $0.provider == .spotify && $0.kind == .album && $0.title == albumTitle
             })
-        case .appleMusicPlaylist:
+        case .appleMusicInApp:
             return nil
         }
     }
@@ -115,7 +119,7 @@ enum NowPlayingState: Equatable, Sendable {
         activeEntryID: String?,
         track: NowPlayingTrack?
     ) -> NowPlayingState {
-        guard let track, track.source == .appleMusicPlaylist else {
+        guard let track, track.source == .appleMusicInApp else {
             return .inactive
         }
         if let activeEntryID, track.entryID != activeEntryID {
@@ -212,5 +216,165 @@ struct ExternalNowPlayingInfo: Equatable, Sendable {
             artist: artist,
             artworkURL: artworkURL
         )
+    }
+}
+
+/// Pure helper for wrapping AppleScript source with an explicit `with timeout`
+/// block so unresponsive external players never block for AppleScript's
+/// default 120-second timeout.
+enum AppleScriptTimeoutWrapper {
+    static let defaultControlTimeoutSeconds = 10
+    static let defaultPollTimeoutSeconds = 4
+
+    static func wrap(_ source: String, timeoutSeconds: Int) -> String {
+        let clamped = max(1, timeoutSeconds)
+        return """
+        with timeout of \(clamped) seconds
+        \(source)
+        end timeout
+        """
+    }
+
+    /// Returns `true` for AppleScript errors that will not resolve by retrying
+    /// (TCC Automation permission denied `-1743`, App Sandbox privilege error `-10004`).
+    static func isNonTransientError(_ errorNumber: Int?) -> Bool {
+        switch errorNumber {
+        case -1743, -10004:
+            return true
+        default:
+            return false
+        }
+    }
+}
+
+/// Result of starting playback via `PlaybackEngine.play(_:)`.
+enum PlaybackStartOutcome: String, Equatable, Sendable {
+    /// Requested track/album/playlist playback was initiated normally.
+    case started
+    /// Spotify free-tier paused ad (`spotify:ad:...`) was resumed instead of switching tracks.
+    case spotifyAdResumed
+}
+
+/// Pure helper for building Spotify playback AppleScript.
+///
+/// On Spotify's free tier, `play track "<uri>"` is silently ignored while an
+/// advertisement (`spotify:ad:...`) is paused to prevent ad skipping. Calling
+/// `play` resumes the paused ad instead.
+enum SpotifyPlaybackScript {
+    static let adTrackIDPrefix = "spotify:ad:"
+    static let adResumedResult = "ad-resumed"
+    static let trackStartedResult = "track-started"
+
+    static func makePlayScript(uri: String) -> String {
+        let escapedURI = uri
+            .replacingOccurrences(of: "\\", with: "\\\\")
+            .replacingOccurrences(of: "\"", with: "\\\"")
+        return """
+        tell application "Spotify"
+            set currentTrackID to ""
+            try
+                set v to id of current track
+                if v is not missing value then set currentTrackID to v as text
+            end try
+            if currentTrackID starts with "\(adTrackIDPrefix)" then
+                play
+                return "\(adResumedResult)"
+            else
+                play track "\(escapedURI)"
+                return "\(trackStartedResult)"
+            end if
+        end tell
+        """
+    }
+
+    static func parsePlayOutcome(_ scriptOutput: String?) -> PlaybackStartOutcome {
+        let trimmed = scriptOutput?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed == adResumedResult ? .spotifyAdResumed : .started
+    }
+}
+
+/// Pure state-matching and transition policy for Spotify playback, including
+/// free-tier ad playback where `album of current track` is empty (`nil`).
+enum SpotifyPlaybackPolicy {
+    struct StartResolution: Equatable, Sendable {
+        let activeEntry: MediaEntry
+        let shouldClearPending: Bool
+        let shouldPrimeAlbumTitle: Bool
+        let restoredPreviousSpotifyEntry: Bool
+    }
+
+    /// Determines whether a Spotify entry is currently playing based on observed
+    /// playback state, reported album title, and Sleeves' active entry ID.
+    static func isEntryPlayingNow(
+        entry: MediaEntry,
+        spotifyPlaying: Bool,
+        currentAlbumTitle: String?,
+        activeEntryID: String?
+    ) -> Bool {
+        guard entry.provider == .spotify, spotifyPlaying else {
+            return false
+        }
+        switch entry.kind {
+        case .album:
+            return currentAlbumTitle == entry.title
+                || (currentAlbumTitle == nil && activeEntryID == entry.id)
+        case .playlist:
+            return activeEntryID == entry.id
+        }
+    }
+
+    /// Resolves `activeEntry`, pending state, and optimistic album-title priming
+    /// after `PlaybackEngine.play(_:)` succeeds.
+    static func resolveStart(
+        requestedEntry: MediaEntry,
+        previousActiveEntry: MediaEntry?,
+        outcome: PlaybackStartOutcome
+    ) -> StartResolution {
+        switch outcome {
+        case .started:
+            return StartResolution(
+                activeEntry: requestedEntry,
+                shouldClearPending: false,
+                shouldPrimeAlbumTitle: requestedEntry.provider == .spotify && requestedEntry.kind == .album,
+                restoredPreviousSpotifyEntry: false
+            )
+        case .spotifyAdResumed:
+            if let previous = previousActiveEntry, previous.provider == .spotify {
+                return StartResolution(
+                    activeEntry: previous,
+                    shouldClearPending: true,
+                    shouldPrimeAlbumTitle: false,
+                    restoredPreviousSpotifyEntry: true
+                )
+            }
+            return StartResolution(
+                activeEntry: requestedEntry,
+                shouldClearPending: false,
+                shouldPrimeAlbumTitle: false,
+                restoredPreviousSpotifyEntry: false
+            )
+        }
+    }
+
+    /// Returns `true` when Spotify reports a concrete non-empty album title that
+    /// differs from the active Spotify album entry (and that entry is not pending
+    /// playback confirmation). Clearing stale `activeEntry` prevents the previous
+    /// album from lighting up again when an ad (`album == nil`) starts later.
+    static func shouldClearActiveEntryForExternalAlbumChange(
+        activeEntry: MediaEntry?,
+        observedAlbumTitle: String?,
+        pendingEntryID: String?
+    ) -> Bool {
+        guard let activeEntry,
+              activeEntry.provider == .spotify,
+              activeEntry.kind == .album,
+              let observedAlbumTitle,
+              !observedAlbumTitle.isEmpty,
+              observedAlbumTitle != activeEntry.title,
+              pendingEntryID != activeEntry.id
+        else {
+            return false
+        }
+        return true
     }
 }

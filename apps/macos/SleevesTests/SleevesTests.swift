@@ -1367,6 +1367,7 @@ struct AppSandboxAppleEventsTests {
         )
         #expect(exceptions.contains("com.apple.Music"))
         #expect(exceptions.contains("com.spotify.client"))
+        #expect(!exceptions.contains("com.apple.shortcuts.events"))
     }
 }
 
@@ -1400,7 +1401,7 @@ struct NowPlayingModelTests {
 
     @Test func subtitleTrimsWhitespaceAndPrefersExplicitSubtitle() {
         let track = NowPlayingTrack.make(
-            source: .appleMusicPlaylist,
+            source: .appleMusicInApp,
             entryID: "pl.123",
             albumTitle: nil,
             title: "  Midnight Groove ",
@@ -1408,7 +1409,7 @@ struct NowPlayingModelTests {
             fallbackArtist: "Fallback Artist",
             artworkURL: sampleArtworkURL
         )
-        #expect(track?.source == .appleMusicPlaylist)
+        #expect(track?.source == .appleMusicInApp)
         #expect(track?.entryID == "pl.123")
         #expect(track?.title == "Midnight Groove")
         #expect(track?.subtitle == "The Night Owls")
@@ -1417,7 +1418,7 @@ struct NowPlayingModelTests {
 
     @Test func subtitleFallsBackToArtistAndTitleFallsBackToAlbum() {
         let fromNilSubtitle = NowPlayingTrack.make(
-            source: .appleMusicPlaylist,
+            source: .appleMusicInApp,
             entryID: "pl.123",
             albumTitle: nil,
             title: "Track A",
@@ -1428,7 +1429,7 @@ struct NowPlayingModelTests {
         #expect(fromNilSubtitle?.subtitle == "Artist A")
 
         let fromBlankSubtitle = NowPlayingTrack.make(
-            source: .appleMusicPlaylist,
+            source: .appleMusicInApp,
             entryID: "pl.123",
             albumTitle: nil,
             title: "Track B",
@@ -1439,7 +1440,7 @@ struct NowPlayingModelTests {
         #expect(fromBlankSubtitle?.subtitle == "Artist B")
 
         let titleFromAlbum = NowPlayingTrack.make(
-            source: .appleMusicAlbum,
+            source: .musicApp,
             entryID: nil,
             albumTitle: "  Kind of Blue ",
             title: "   ",
@@ -1452,7 +1453,7 @@ struct NowPlayingModelTests {
         #expect(titleFromAlbum?.subtitle == nil)
 
         let emptyBoth = NowPlayingTrack.make(
-            source: .appleMusicAlbum,
+            source: .musicApp,
             entryID: nil,
             albumTitle: " ",
             title: nil,
@@ -1533,18 +1534,28 @@ struct NowPlayingModelTests {
         let spotifyPlaylist = makeEntry(id: "sp.pl.1", provider: .spotify, kind: .playlist, title: "Shared Title")
         let entries = [appleAlbum, applePlaylist, spotifyAlbum, spotifyPlaylist]
 
-        let byID = NowPlayingTrack(
-            source: .appleMusicPlaylist,
+        let inAppPlaylistByID = NowPlayingTrack(
+            source: .appleMusicInApp,
             entryID: "pl.1",
             albumTitle: "Shared Title",
             title: "Song",
             subtitle: nil,
             artworkURL: nil
         )
-        #expect(byID.matchingEntry(in: entries)?.id == "pl.1")
+        #expect(inAppPlaylistByID.matchingEntry(in: entries)?.id == "pl.1")
+
+        let inAppAlbumByID = NowPlayingTrack(
+            source: .appleMusicInApp,
+            entryID: "am.1",
+            albumTitle: "Shared Title",
+            title: "Song",
+            subtitle: nil,
+            artworkURL: nil
+        )
+        #expect(inAppAlbumByID.matchingEntry(in: entries)?.id == "am.1")
 
         let missingID = NowPlayingTrack(
-            source: .appleMusicAlbum,
+            source: .musicApp,
             entryID: "am.other",
             albumTitle: "Shared Title",
             title: "Song",
@@ -1553,15 +1564,15 @@ struct NowPlayingModelTests {
         )
         #expect(missingID.matchingEntry(in: entries) == nil)
 
-        let appleByAlbum = NowPlayingTrack(
-            source: .appleMusicAlbum,
+        let musicAppByAlbum = NowPlayingTrack(
+            source: .musicApp,
             entryID: nil,
             albumTitle: "Shared Title",
             title: "Song",
             subtitle: nil,
             artworkURL: nil
         )
-        #expect(appleByAlbum.matchingEntry(in: entries)?.id == "am.1")
+        #expect(musicAppByAlbum.matchingEntry(in: entries)?.id == "am.1")
 
         let spotifyByAlbum = NowPlayingTrack(
             source: .spotify,
@@ -1573,22 +1584,22 @@ struct NowPlayingModelTests {
         )
         #expect(spotifyByAlbum.matchingEntry(in: entries)?.id == "sp.1")
 
-        let playlistWithoutID = NowPlayingTrack(
-            source: .appleMusicPlaylist,
+        let inAppWithoutID = NowPlayingTrack(
+            source: .appleMusicInApp,
             entryID: nil,
             albumTitle: "Shared Title",
             title: "Song",
             subtitle: nil,
             artworkURL: nil
         )
-        #expect(playlistWithoutID.matchingEntry(in: entries) == nil)
+        #expect(inAppWithoutID.matchingEntry(in: entries) == nil)
     }
 
     // MARK: - NowPlayingState.resolveInApp & resolveUnified
 
     @Test func resolveInAppTransitionsAcrossPlaybackStatuses() {
-        let track = NowPlayingTrack(
-            source: .appleMusicPlaylist,
+        let playlistTrack = NowPlayingTrack(
+            source: .appleMusicInApp,
             entryID: "pl.123",
             albumTitle: nil,
             title: "Song 1",
@@ -1599,49 +1610,77 @@ struct NowPlayingModelTests {
         let playing = NowPlayingState.resolveInApp(
             playbackStatus: .playing,
             activeEntryID: "pl.123",
-            track: track
+            track: playlistTrack
         )
-        #expect(playing == .playing(track))
+        #expect(playing == .playing(playlistTrack))
         #expect(playing.isPlaying)
         #expect(!playing.isPaused)
-        #expect(playing.track == track)
+        #expect(playing.track == playlistTrack)
 
         let paused = NowPlayingState.resolveInApp(
             playbackStatus: .paused,
             activeEntryID: "pl.123",
-            track: track
+            track: playlistTrack
         )
-        #expect(paused == .paused(track))
+        #expect(paused == .paused(playlistTrack))
         #expect(!paused.isPlaying)
         #expect(paused.isPaused)
-        #expect(paused.track == track)
+        #expect(paused.track == playlistTrack)
+
+        let albumTrack = NowPlayingTrack(
+            source: .appleMusicInApp,
+            entryID: "1440842296",
+            albumTitle: "Brown Sugar",
+            title: "Lady",
+            subtitle: "D'Angelo",
+            artworkURL: sampleArtworkURL
+        )
+        #expect(NowPlayingState.resolveInApp(
+            playbackStatus: .playing,
+            activeEntryID: "1440842296",
+            track: albumTrack
+        ) == .playing(albumTrack))
+        #expect(NowPlayingState.resolveInApp(
+            playbackStatus: .paused,
+            activeEntryID: "1440842296",
+            track: albumTrack
+        ) == .paused(albumTrack))
 
         for inactiveStatus: MusicPlayer.PlaybackStatus in [.stopped, .interrupted, .seekingForward, .seekingBackward] {
             let resolved = NowPlayingState.resolveInApp(
                 playbackStatus: inactiveStatus,
                 activeEntryID: "pl.123",
-                track: track
+                track: playlistTrack
             )
             #expect(resolved == .inactive)
         }
 
-        #expect(NowPlayingState.resolveInApp(playbackStatus: .paused, activeEntryID: nil, track: track) == .inactive)
-        #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: "pl.other", track: track) == .inactive)
+        let externalMusicTrack = NowPlayingTrack(
+            source: .musicApp,
+            entryID: nil,
+            albumTitle: "Brown Sugar",
+            title: "Lady",
+            subtitle: "D'Angelo",
+            artworkURL: nil
+        )
+        #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: nil, track: externalMusicTrack) == .inactive)
+        #expect(NowPlayingState.resolveInApp(playbackStatus: .paused, activeEntryID: nil, track: playlistTrack) == .inactive)
+        #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: "pl.other", track: playlistTrack) == .inactive)
         #expect(NowPlayingState.resolveInApp(playbackStatus: .playing, activeEntryID: "pl.123", track: nil) == .inactive)
     }
 
     @Test func resolveUnifiedFollowsDeterministicPriority() {
         let inAppTrack = NowPlayingTrack(
-            source: .appleMusicPlaylist,
-            entryID: "pl.1",
-            albumTitle: nil,
-            title: "Playlist Song",
+            source: .appleMusicInApp,
+            entryID: "1440842296",
+            albumTitle: "Brown Sugar",
+            title: "In-App Song",
             subtitle: "A",
             artworkURL: nil
         )
         let musicTrack = NowPlayingTrack(
-            source: .appleMusicAlbum,
-            entryID: "am.1",
+            source: .musicApp,
+            entryID: nil,
             albumTitle: "Album",
             title: "Album Song",
             subtitle: "B",
@@ -1700,5 +1739,291 @@ struct NowPlayingModelTests {
             musicApp: .inactive,
             spotify: .inactive
         ) == .inactive)
+    }
+
+    // MARK: - AppleScriptTimeoutWrapper
+
+    @Test func appleScriptTimeoutWrapperWrapsBodyAndClampsNonPositiveTimeout() {
+        let singleLine = AppleScriptTimeoutWrapper.wrap(
+            #"tell application "Spotify" to playpause"#,
+            timeoutSeconds: 10
+        )
+        #expect(singleLine == """
+        with timeout of 10 seconds
+        tell application "Spotify" to playpause
+        end timeout
+        """)
+
+        let multiLine = AppleScriptTimeoutWrapper.wrap(
+            "line1\nline2",
+            timeoutSeconds: AppleScriptTimeoutWrapper.defaultPollTimeoutSeconds
+        )
+        #expect(multiLine == """
+        with timeout of 4 seconds
+        line1
+        line2
+        end timeout
+        """)
+
+        let clampedZero = AppleScriptTimeoutWrapper.wrap("return 1", timeoutSeconds: 0)
+        #expect(clampedZero.hasPrefix("with timeout of 1 seconds\n"))
+        #expect(clampedZero.hasSuffix("\nend timeout"))
+
+        let clampedNegative = AppleScriptTimeoutWrapper.wrap("return 1", timeoutSeconds: -5)
+        #expect(clampedNegative.hasPrefix("with timeout of 1 seconds\n"))
+    }
+
+    @Test func appleScriptNonTransientErrorDetection() {
+        #expect(AppleScriptTimeoutWrapper.isNonTransientError(-1743))
+        #expect(AppleScriptTimeoutWrapper.isNonTransientError(-10004))
+        #expect(!AppleScriptTimeoutWrapper.isNonTransientError(-1712))
+        #expect(!AppleScriptTimeoutWrapper.isNonTransientError(-600))
+        #expect(!AppleScriptTimeoutWrapper.isNonTransientError(0))
+        #expect(!AppleScriptTimeoutWrapper.isNonTransientError(nil))
+    }
+
+    // MARK: - SpotifyPlaybackScript
+
+    @Test func spotifyPlaybackScriptGeneratesAdResumeAndPlayTrackBranches() {
+        let uri = "spotify:album:4LH4d3cOWNNsVw41Gqt2kv"
+        let script = SpotifyPlaybackScript.makePlayScript(uri: uri)
+
+        #expect(script.hasPrefix(#"tell application "Spotify""#))
+        #expect(script.contains(#"    set currentTrackID to """#))
+        #expect(script.contains("    try\n        set v to id of current track\n        if v is not missing value then set currentTrackID to v as text\n    end try"))
+        #expect(script.contains(#"    if currentTrackID starts with "spotify:ad:" then"#))
+        #expect(script.contains("\n        play\n        return \"ad-resumed\"\n    else\n        play track \"\(uri)\"\n        return \"track-started\"\n    end if\nend tell"))
+
+        let wrapped = AppleScriptTimeoutWrapper.wrap(
+            script,
+            timeoutSeconds: AppleScriptTimeoutWrapper.defaultControlTimeoutSeconds
+        )
+        #expect(wrapped.hasPrefix("with timeout of 10 seconds\ntell application \"Spotify\"\n"))
+        #expect(wrapped.hasSuffix("\nend tell\nend timeout"))
+    }
+
+    @Test func spotifyPlaybackScriptSupportsPlaylistURIAndParsesOutcomes() {
+        let playlistURI = "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M"
+        let playlistScript = SpotifyPlaybackScript.makePlayScript(uri: playlistURI)
+        #expect(playlistScript.contains(#"play track "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M""#))
+        #expect(playlistScript.contains(#"return "track-started""#))
+
+        let escapedScript = SpotifyPlaybackScript.makePlayScript(uri: #"spotify:album:a"b\c"#)
+        #expect(escapedScript.contains(#"play track "spotify:album:a\"b\\c""#))
+
+        #expect(SpotifyPlaybackScript.parsePlayOutcome("ad-resumed") == .spotifyAdResumed)
+        #expect(SpotifyPlaybackScript.parsePlayOutcome(" ad-resumed\n") == .spotifyAdResumed)
+        #expect(SpotifyPlaybackScript.parsePlayOutcome("track-started") == .started)
+        #expect(SpotifyPlaybackScript.parsePlayOutcome("") == .started)
+        #expect(SpotifyPlaybackScript.parsePlayOutcome(nil) == .started)
+    }
+
+    // MARK: - SpotifyPlaybackPolicy
+
+    @Test func spotifyPlaybackPolicyMatchesAlbumDuringAdAndRejectsOtherAlbum() {
+        let albumA = makeEntry(id: "sp.alb.a", provider: .spotify, kind: .album, title: "Album A")
+        let albumB = makeEntry(id: "sp.alb.b", provider: .spotify, kind: .album, title: "Album B")
+        let playlist = makeEntry(id: "sp.pl.1", provider: .spotify, kind: .playlist, title: "My Playlist")
+        let appleAlbum = makeEntry(id: "am.alb.a", provider: .appleMusic, kind: .album, title: "Album A")
+
+        // Normal album match by title
+        #expect(SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: albumA,
+            spotifyPlaying: true,
+            currentAlbumTitle: "Album A",
+            activeEntryID: nil
+        ))
+        // Ad playback (album == nil): matches only activeEntryID
+        #expect(SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: albumA,
+            spotifyPlaying: true,
+            currentAlbumTitle: nil,
+            activeEntryID: albumA.id
+        ))
+        #expect(!SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: albumB,
+            spotifyPlaying: true,
+            currentAlbumTitle: nil,
+            activeEntryID: albumA.id
+        ))
+        #expect(!SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: albumA,
+            spotifyPlaying: true,
+            currentAlbumTitle: nil,
+            activeEntryID: nil
+        ))
+        // Switched to another album: stale activeEntryID must not match Album A
+        #expect(!SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: albumA,
+            spotifyPlaying: true,
+            currentAlbumTitle: "Album B",
+            activeEntryID: albumA.id
+        ))
+        #expect(SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: albumB,
+            spotifyPlaying: true,
+            currentAlbumTitle: "Album B",
+            activeEntryID: albumA.id
+        ))
+        // Paused/stopped: never playing
+        #expect(!SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: albumA,
+            spotifyPlaying: false,
+            currentAlbumTitle: "Album A",
+            activeEntryID: albumA.id
+        ))
+        // Playlist matches solely by activeEntryID
+        #expect(SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: playlist,
+            spotifyPlaying: true,
+            currentAlbumTitle: "Any Song Album",
+            activeEntryID: playlist.id
+        ))
+        #expect(SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: playlist,
+            spotifyPlaying: true,
+            currentAlbumTitle: nil,
+            activeEntryID: playlist.id
+        ))
+        #expect(!SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: playlist,
+            spotifyPlaying: true,
+            currentAlbumTitle: "My Playlist",
+            activeEntryID: nil
+        ))
+        // Non-Spotify entries are rejected
+        #expect(!SpotifyPlaybackPolicy.isEntryPlayingNow(
+            entry: appleAlbum,
+            spotifyPlaying: true,
+            currentAlbumTitle: "Album A",
+            activeEntryID: appleAlbum.id
+        ))
+    }
+
+    @Test func spotifyPlaybackPolicyResolvesStartOutcomeForAdResumeAndNormalStart() {
+        let albumA = makeEntry(id: "sp.alb.a", provider: .spotify, kind: .album, title: "Album A")
+        let albumB = makeEntry(id: "sp.alb.b", provider: .spotify, kind: .album, title: "Album B")
+        let playlist = makeEntry(id: "sp.pl.1", provider: .spotify, kind: .playlist, title: "Playlist")
+        let appleAlbum = makeEntry(id: "am.alb.1", provider: .appleMusic, kind: .album, title: "Apple Album")
+
+        // Normal start on Spotify album primes album title
+        let normalAlbum = SpotifyPlaybackPolicy.resolveStart(
+            requestedEntry: albumA,
+            previousActiveEntry: nil,
+            outcome: .started
+        )
+        #expect(normalAlbum == SpotifyPlaybackPolicy.StartResolution(
+            activeEntry: albumA,
+            shouldClearPending: false,
+            shouldPrimeAlbumTitle: true,
+            restoredPreviousSpotifyEntry: false
+        ))
+
+        // Normal start on Spotify playlist or Apple Music album does not prime Spotify album title
+        #expect(!SpotifyPlaybackPolicy.resolveStart(
+            requestedEntry: playlist,
+            previousActiveEntry: nil,
+            outcome: .started
+        ).shouldPrimeAlbumTitle)
+        #expect(!SpotifyPlaybackPolicy.resolveStart(
+            requestedEntry: appleAlbum,
+            previousActiveEntry: nil,
+            outcome: .started
+        ).shouldPrimeAlbumTitle)
+
+        // Ad resumed while another Spotify entry was active: restore previous & clear pending
+        let switchedDuringAd = SpotifyPlaybackPolicy.resolveStart(
+            requestedEntry: albumB,
+            previousActiveEntry: albumA,
+            outcome: .spotifyAdResumed
+        )
+        #expect(switchedDuringAd == SpotifyPlaybackPolicy.StartResolution(
+            activeEntry: albumA,
+            shouldClearPending: true,
+            shouldPrimeAlbumTitle: false,
+            restoredPreviousSpotifyEntry: true
+        ))
+
+        // Ad resumed from stopped (previousActiveEntry == nil): track requested without priming album title
+        let resumedFromIdle = SpotifyPlaybackPolicy.resolveStart(
+            requestedEntry: albumA,
+            previousActiveEntry: nil,
+            outcome: .spotifyAdResumed
+        )
+        #expect(resumedFromIdle == SpotifyPlaybackPolicy.StartResolution(
+            activeEntry: albumA,
+            shouldClearPending: false,
+            shouldPrimeAlbumTitle: false,
+            restoredPreviousSpotifyEntry: false
+        ))
+
+        // Ad resumed when previous active entry was Apple Music: do not restore Apple Music entry
+        let resumedFromAppleMusic = SpotifyPlaybackPolicy.resolveStart(
+            requestedEntry: albumA,
+            previousActiveEntry: appleAlbum,
+            outcome: .spotifyAdResumed
+        )
+        #expect(resumedFromAppleMusic == SpotifyPlaybackPolicy.StartResolution(
+            activeEntry: albumA,
+            shouldClearPending: false,
+            shouldPrimeAlbumTitle: false,
+            restoredPreviousSpotifyEntry: false
+        ))
+    }
+
+    @Test func spotifyPlaybackPolicyClearsStaleActiveEntryOnExternalAlbumChange() {
+        let albumA = makeEntry(id: "sp.alb.a", provider: .spotify, kind: .album, title: "Album A")
+        let playlist = makeEntry(id: "sp.pl.1", provider: .spotify, kind: .playlist, title: "Playlist")
+        let appleAlbum = makeEntry(id: "am.alb.1", provider: .appleMusic, kind: .album, title: "Album A")
+
+        // External switch to a different album clears stale activeEntry
+        #expect(SpotifyPlaybackPolicy.shouldClearActiveEntryForExternalAlbumChange(
+            activeEntry: albumA,
+            observedAlbumTitle: "Album B",
+            pendingEntryID: nil
+        ))
+
+        // Same album does not clear
+        #expect(!SpotifyPlaybackPolicy.shouldClearActiveEntryForExternalAlbumChange(
+            activeEntry: albumA,
+            observedAlbumTitle: "Album A",
+            pendingEntryID: nil
+        ))
+
+        // Empty or nil album title (ad) does not clear
+        #expect(!SpotifyPlaybackPolicy.shouldClearActiveEntryForExternalAlbumChange(
+            activeEntry: albumA,
+            observedAlbumTitle: nil,
+            pendingEntryID: nil
+        ))
+        #expect(!SpotifyPlaybackPolicy.shouldClearActiveEntryForExternalAlbumChange(
+            activeEntry: albumA,
+            observedAlbumTitle: "",
+            pendingEntryID: nil
+        ))
+
+        // Pending confirmation for the active album does not clear prematurely
+        #expect(!SpotifyPlaybackPolicy.shouldClearActiveEntryForExternalAlbumChange(
+            activeEntry: albumA,
+            observedAlbumTitle: "Album B",
+            pendingEntryID: albumA.id
+        ))
+
+        // Playlists, Apple Music entries, and nil activeEntry are never cleared by album mismatch
+        #expect(!SpotifyPlaybackPolicy.shouldClearActiveEntryForExternalAlbumChange(
+            activeEntry: playlist,
+            observedAlbumTitle: "Album B",
+            pendingEntryID: nil
+        ))
+        #expect(!SpotifyPlaybackPolicy.shouldClearActiveEntryForExternalAlbumChange(
+            activeEntry: appleAlbum,
+            observedAlbumTitle: "Album B",
+            pendingEntryID: nil
+        ))
+        #expect(!SpotifyPlaybackPolicy.shouldClearActiveEntryForExternalAlbumChange(
+            activeEntry: nil,
+            observedAlbumTitle: "Album B",
+            pendingEntryID: nil
+        ))
     }
 }

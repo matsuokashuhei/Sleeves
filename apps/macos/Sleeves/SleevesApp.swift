@@ -136,14 +136,8 @@ struct SleevesApp: App {
     private static func currentPlaybackState(for entry: MediaEntry) async -> (isPlaying: Bool, album: String?)? {
         switch entry.provider {
         case .appleMusic:
-            switch entry.kind {
-            case .album:
-                guard let info = await PlaybackEngine.nowPlayingInfo() else { return nil }
-                return (info.isPlaying, info.album)
-            case .playlist:
-                let playing = ApplicationMusicPlayer.shared.state.playbackStatus == .playing
-                return (playing, entry.title)
-            }
+            let playing = ApplicationMusicPlayer.shared.state.playbackStatus == .playing
+            return (playing, entry.title)
         case .spotify:
             guard let info = await PlaybackEngine.spotifyNowPlayingInfo() else { return nil }
             return (info.isPlaying, info.album)

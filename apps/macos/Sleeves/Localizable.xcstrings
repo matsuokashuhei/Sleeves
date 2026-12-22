@@ -1,93 +1,11 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "(No shortcuts are visible to the shortcuts command.)" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(Der Befehl shortcuts sieht keine Kurzbefehle.)"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(El comando shortcuts no muestra ningún atajo.)"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(La commande shortcuts ne voit aucun raccourci.)"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(shortcutsコマンドからショートカットが1つも見えません)"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(shortcuts 명령에서 단축어가 하나도 보이지 않습니다)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "(shortcuts 命令看不到任何快捷指令)"
-          }
-        }
-      }
-    },
     "%@ columns" : {
 
     },
     "%@ rows" : {
 
-    },
-    "%@ timed out." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Zeitüberschreitung bei %@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ agotó el tiempo de espera."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ a expiré."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ がタイムアウトしました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 시간이 초과되었습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 已超时。"
-          }
-        }
-      }
     },
     "%lld columns" : {
       "extractionState" : "stale",
@@ -212,43 +130,43 @@
         }
       }
     },
-    "Album playback uses a Shortcuts shortcut named \"Sleeves Playback\", which isn't installed yet. Install it and click \"Add Shortcut\" in the Shortcuts app window that opens." : {
+    "Album not found: %@" : {
       "extractionState" : "manual",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Die Albumwiedergabe verwendet einen Kurzbefehl namens „Sleeves Playback“, der noch nicht installiert ist. Installiere ihn und klicke im sich öffnenden Fenster der Kurzbefehle-App auf „Kurzbefehl hinzufügen“."
+            "value" : "Album nicht gefunden: %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La reproducción de álbumes usa un atajo llamado «Sleeves Playback» que aún no está instalado. Instálalo y haz clic en «Añadir atajo» en la ventana de la app Atajos que se abra."
+            "value" : "Álbum no encontrado: %@"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La lecture d’album utilise un raccourci nommé « Sleeves Playback » qui n’est pas encore installé. Installez-le et cliquez sur « Ajouter un raccourci » dans la fenêtre de l’app Raccourcis qui s’ouvre."
+            "value" : "Album introuvable : %@"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "アルバムの再生には「Sleeves Playback」という名前のショートカットを使用しますが、まだインストールされていません。インストールして、開いたショートカットAppのウィンドウで「ショートカットを追加」をクリックしてください。"
+            "value" : "アルバムが見つかりません: %@"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "앨범 재생에는 \"Sleeves Playback\"라는 단축어를 사용하지만 아직 설치되지 않았습니다. 설치한 후 열리는 단축어 앱 창에서 \"단축어 추가\"를 클릭하세요."
+            "value" : "앨범을 찾을 수 없습니다: %@"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "专辑播放使用名为“Sleeves Playback”的快捷指令，但尚未安装。请安装，然后在打开的“快捷指令”App窗口中点击“添加快捷指令”。"
+            "value" : "未找到专辑：%@"
           }
         }
       }
@@ -2056,88 +1974,6 @@
         }
       }
     },
-    "Failed to build the shortcut URL." : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Kurzbefehl-URL konnte nicht erstellt werden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo generar la URL del atajo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de générer l’URL du raccourci."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ショートカットURLの生成に失敗しました"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "단축어 URL을 생성하지 못했습니다."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法生成快捷指令 URL。"
-          }
-        }
-      }
-    },
-    "Failed to list shortcuts: %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kurzbefehle konnten nicht aufgelistet werden: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudo obtener la lista de atajos: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de lister les raccourcis : %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ショートカット一覧の取得に失敗: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "단축어 목록을 가져오지 못했습니다: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "获取快捷指令列表失败：%@"
-          }
-        }
-      }
-    },
     "Fence Edge" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2298,47 +2134,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "聚焦唱片架窗口即可编辑这些设置。"
-          }
-        }
-      }
-    },
-    "Found shortcuts: %@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gefundene Kurzbefehle: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atajos encontrados: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Raccourcis trouvés : %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "見つかったショートカット: %@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "발견된 단축어: %@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "找到的快捷指令：%@"
           }
         }
       }
@@ -2548,47 +2343,6 @@
         }
       }
     },
-    "Install Shortcut…" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kurzbefehl installieren…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instalar atajo…"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installer le raccourci…"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ショートカットをインストール…"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "단축어 설치…"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "安装快捷指令…"
-          }
-        }
-      }
-    },
     "Intensity" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2749,47 +2503,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "语言"
-          }
-        }
-      }
-    },
-    "Later" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Später"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Más tarde"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Plus tard"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "あとで"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "나중에"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "以后"
           }
         }
       }
@@ -3590,47 +3303,6 @@
         }
       }
     },
-    "Playback Shortcut Required" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wiedergabe-Kurzbefehl erforderlich"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se requiere un atajo de reproducción"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Raccourci de lecture requis"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再生用ショートカットが必要です"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재생용 단축어 필요"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "需要播放快捷指令"
-          }
-        }
-      }
-    },
     "Playback failed: %@" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -3668,47 +3340,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放失败：%@"
-          }
-        }
-      }
-    },
-    "Playback shortcut (%@) not found.\n%@" : {
-      "extractionState" : "stale",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wiedergabe-Kurzbefehl (%@) nicht gefunden.\n%@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se encontró el atajo de reproducción (%@).\n%@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Raccourci de lecture (%@) introuvable.\n%@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "再生用ショートカット(%@)が見つかりません。\n%@"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "재생용 단축어(%@)를 찾을 수 없습니다.\n%@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "未找到播放快捷指令(%@)。\n%@"
           }
         }
       }
