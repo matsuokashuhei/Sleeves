@@ -20,7 +20,7 @@ Mac App Store（MAS）向けビルド構成、初回 1.0 審査提出時の設�
 ### 守るべき不変条件
 - **自己アップデート機構を入れない**: Mac App Store ガイドライン（2.4.5 / 2.5.2）に反するため、外部アップデートフレームワークや関連キーを含めない。
 - **`com.apple.developer.musickit` は entitlements に絶対に書かない**: MusicKit は Apple Developer Portal の App ID → App Services で有効化する。
-- **App Sandbox 権限**: `Sleeves.entitlements` には `app-sandbox`, `network.client`, `files.user-selected.read-only`, および `temporary-exception.apple-events`（`com.apple.Music`, `com.spotify.client`, `com.apple.shortcuts.events`）を設定済み。
+- **App Sandbox 権限**: `Sleeves.entitlements` には `app-sandbox`, `network.client`, `files.user-selected.read-only`, および `temporary-exception.apple-events`（`com.apple.Music`, `com.spotify.client`）を設定済み。
 - **輸出コンプライアンス**: `Info.plist` に `ITSAppUsesNonExemptEncryption = false` を設定済み（標準 HTTPS 通信のみ）。
 
 ---

@@ -39,10 +39,10 @@ enum AppIconManager {
         /// バンドルの通常アイコン(nil代入で復帰させる)
         case `default`
         /// レコードジャケットのアイコン(assets/icons/record-N.png)
-        case sunburst
-        case prism
-        case waves
-        case portraits
+        case horn
+        case horizon
+        case botanical
+        case cityMic
 
         var id: String { rawValue }
 
@@ -54,10 +54,10 @@ enum AppIconManager {
             // 複製(appiconsetの中身は名前で引けないため)。デフォルト
             // アイコンのデザインを変えたらこのPNGも再コピーすること
             case .default: "AppIconDefault"
-            case .sunburst: "AppIconRecord1"
-            case .prism: "AppIconRecord2"
-            case .waves: "AppIconRecord3"
-            case .portraits: "AppIconRecord4"
+            case .horn: "AppIconRecord1"
+            case .horizon: "AppIconRecord2"
+            case .botanical: "AppIconRecord3"
+            case .cityMic: "AppIconRecord4"
             }
         }
 
@@ -66,10 +66,10 @@ enum AppIconManager {
         var label: String {
             switch self {
             case .default: "Default"
-            case .sunburst: "Sunburst"
-            case .prism: "Prism"
-            case .waves: "Waves"
-            case .portraits: "Portraits"
+            case .horn: "Horn"
+            case .horizon: "Horizon"
+            case .botanical: "Botanical"
+            case .cityMic: "City Mic"
             }
         }
     }
@@ -408,7 +408,7 @@ enum AppIconManager {
         // CGImage→CGContext→CGImageの往復では向きは保たれる
         // (UIKitの反転コンテキストに混ぜるときだけ上下が裏返る。
         //   実測で確認済み: CTMを反転するとジャケットが逆さまになる)
-        // 素材は360pxと小さいので824pxへの拡大は.high補間にする
+        // 素材は512pxなので824pxへの拡大は.high補間にする
         outCtx.interpolationQuality = .high
         outCtx.draw(sourceCG, in: tileRect)
         guard let outCG = outCtx.makeImage() else {

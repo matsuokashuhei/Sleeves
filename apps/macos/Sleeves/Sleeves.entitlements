@@ -12,7 +12,6 @@
 	<array>
 		<string>com.apple.Music</string>
 		<string>com.spotify.client</string>
-		<string>com.apple.shortcuts.events</string>
 	</array>
 </dict>
 </plist>

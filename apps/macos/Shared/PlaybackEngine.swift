@@ -4,41 +4,18 @@ import os
 
 /// 再生エンジン。
 ///
-/// - アルバム: 「音楽を再生」ショートカットにURLを渡してMusicアプリで再生
-///   (`shortcuts://run-shortcut` URLスキーム経由。LaunchServicesを介すため
-///   呼び出し元の文脈に引きずられず、オートメーション許可(TCC)も不要。
-///   Apple Events / shortcuts CLI はGUIアプリプロセスからだとショートカットの
-///   名前解決に失敗するため不採用 — 2026-10-18 実機検証)
-/// - プレイリスト: MusicKit ApplicationMusicPlayer で本アプリ内再生
-///   (ショートカットの「音楽を再生」はプレイリストURLを解決できないため — 実測済み)
+/// - Apple Music(アルバム・プレイリスト): MusicKit `ApplicationMusicPlayer` で本アプリ内再生
+/// - Spotify(アルバム・プレイリスト): `NSAppleScript` で Spotify.app を制御
+/// - 外部再生の停止・状態監視: `NSAppleScript` で Music.app / Spotify.app を制御
 enum PlaybackEngine {
 
     private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "Playback")
 
-    /// 対応するショートカット名(この順で優先)。
-    /// "Sleeves Playback" はアプリが同梱ファイルからインストールする名前
-    /// (ASCIIなのでNFD/NFC正規化の問題を踏まない)。
-    /// "Records Playback"/"Recordsで再生" はアプリ名変更(Records→Sleeves)
-    /// 前に作成・インストール済みのショートカットを拾うための後方互換。
-    /// "Sleevesで再生" は新名での手動作成名。
-    static let shortcutNameCandidates = [
-        "Sleeves Playback",
-        "Sleevesで再生",
-        "Records Playback",
-        "Recordsで再生",
-    ]
-
     enum PlaybackError: LocalizedError {
-        case shortcutMissing(visible: [String])
         case failed(String)
 
         var errorDescription: String? {
             switch self {
-            case .shortcutMissing(let visible):
-                let names = visible.isEmpty
-                    ? String(localized: "(No shortcuts are visible to the shortcuts command.)")
-                    : String(localized: "Found shortcuts: \(visible.joined(separator: ", "))")
-                return String(localized: "Playback shortcut (\(shortcutNameCandidates.joined(separator: " / "))) not found.\n\(names)")
             case .failed(let detail):
                 return String(localized: "Playback failed: \(detail)")
             }
@@ -46,29 +23,43 @@ enum PlaybackEngine {
     }
 
     /// 種類に応じて再生する
-    static func play(_ entry: MediaEntry) async throws {
+    @discardableResult
+    static func play(_ entry: MediaEntry) async throws -> PlaybackStartOutcome {
         logger.notice("play() start provider=\(entry.provider.rawValue, privacy: .public) kind=\(entry.kind.rawValue, privacy: .public) url=\(entry.url, privacy: .public)")
+        let outcome: PlaybackStartOutcome
         switch entry.provider {
         case .appleMusic:
-            switch entry.kind {
-            case .album:
-                try await playAlbum(entry)
-            case .playlist:
-                try await PlaylistPlayer.play(entry)
-            }
+            try await PlaylistPlayer.play(entry)
+            outcome = .started
         case .spotify:
-            try await playSpotify(entry)
+            outcome = try await playSpotify(entry)
         }
-        logger.notice("play() requested OK")
+        logger.notice("play() requested OK outcome=\(outcome.rawValue, privacy: .public)")
+        return outcome
     }
 
     private static let musicBundleID = "com.apple.Music"
     private static let spotifyBundleID = "com.spotify.client"
 
-    /// `NSAppleScript` をメインスレッド外で直列実行する専用キュー。
+    /// `NSAppleScript` をメインスレッド外で直列実行する単一キュー。
     /// App Sandbox 下では `/usr/bin/osascript` 子プロセスからの AppleEvent 送信が
-    /// `-10004` (`errAEPrivilegeError`) で拒否されるため、自プロセス内で実行する。
+    /// `-10004` (`errAEPrivilegeError`) で拒否されるため自プロセス内で実行する。
+    /// `NSAppleScript`（Carbon OSA コンポーネント）はスレッドセーフではないため
+    /// 必ず単一の直列キュー上で実行し、明示タイムアウトでブロッキングを防ぐ。
     private static let appleScriptQueue = DispatchQueue(label: "com.cacheandbuffer.Sleeves.applescript")
+
+    private static let spotifyLaunchReadyTimeout: TimeInterval = 12
+    private static let spotifyLaunchPollIntervalNanoseconds: UInt64 = 500_000_000
+    private static let spotifyReadyProbeTimeoutSeconds = 3
+
+    private struct AppleScriptFailure: Error {
+        let code: Int?
+        let detail: String
+
+        var playbackError: PlaybackError {
+            .failed(detail)
+        }
+    }
 
     /// ポーリング経路の同一エラー連打を防ぐための直前エラー番号記録
     private static let lastPollErrorByKey = OSAllocatedUnfairLock<[String: Int]>(initialState: [:])
@@ -83,6 +74,8 @@ enum PlaybackEngine {
             return "App Sandbox privilege error (errAEPrivilegeError)"
         case -1743:
             return "Automation permission denied (errAEEventNotPermitted)"
+        case -1712:
+            return "AppleEvent timed out (errAETimeout)"
         default:
             return "AppleScript error"
         }
@@ -119,20 +112,25 @@ enum PlaybackEngine {
         }
     }
 
-    /// 自プロセス内で `NSAppleScript` を実行する。
+    /// 自プロセス内で `NSAppleScript` を明示タイムアウト付きで単一直列キュー上で実行する。
     /// `pollKey` を指定すると、同一エラー番号の連続ログ出力を抑制しつつ初回・変化時に必ず記録する。
     @discardableResult
-    private static func runAppleScript(
+    private static func executeAppleScript(
         _ source: String,
         label: String,
-        pollKey: String? = nil
+        pollKey: String? = nil,
+        timeoutSeconds: Int = AppleScriptTimeoutWrapper.defaultControlTimeoutSeconds,
+        logFailure: Bool = true
     ) async throws -> String? {
-        try await withCheckedThrowingContinuation { continuation in
+        let wrappedSource = AppleScriptTimeoutWrapper.wrap(source, timeoutSeconds: timeoutSeconds)
+        return try await withCheckedThrowingContinuation { continuation in
             appleScriptQueue.async {
-                guard let appleScript = NSAppleScript(source: source) else {
+                guard let appleScript = NSAppleScript(source: wrappedSource) else {
                     let message = "Failed to initialize NSAppleScript"
-                    Self.recordAppleScriptError(pollKey: pollKey, label: label, errorNumber: nil, errorMessage: message)
-                    continuation.resume(throwing: PlaybackError.failed("\(label): \(message)"))
+                    if logFailure {
+                        Self.recordAppleScriptError(pollKey: pollKey, label: label, errorNumber: nil, errorMessage: message)
+                    }
+                    continuation.resume(throwing: AppleScriptFailure(code: nil, detail: "\(label): \(message)"))
                     return
                 }
                 var errorInfo: NSDictionary?
@@ -142,15 +140,22 @@ enum PlaybackEngine {
                     let errorMessage = (errorInfo[NSAppleScript.errorMessage] as? String)
                         ?? (errorInfo[NSAppleScript.errorBriefMessage] as? String)
                         ?? String(describing: errorInfo)
-                    Self.recordAppleScriptError(
-                        pollKey: pollKey,
-                        label: label,
-                        errorNumber: errorNumber,
-                        errorMessage: errorMessage
-                    )
+                    if logFailure {
+                        Self.recordAppleScriptError(
+                            pollKey: pollKey,
+                            label: label,
+                            errorNumber: errorNumber,
+                            errorMessage: errorMessage
+                        )
+                    }
                     let codeText = errorNumber.map(String.init) ?? "unknown"
                     let hint = Self.appleScriptErrorHint(for: errorNumber)
-                    continuation.resume(throwing: PlaybackError.failed("\(hint) (code \(codeText)): \(errorMessage)"))
+                    continuation.resume(
+                        throwing: AppleScriptFailure(
+                            code: errorNumber,
+                            detail: "\(hint) (code \(codeText)): \(errorMessage)"
+                        )
+                    )
                     return
                 }
                 Self.clearPollError(for: pollKey, label: label)
@@ -159,21 +164,33 @@ enum PlaybackEngine {
         }
     }
 
+    @discardableResult
+    private static func runAppleScript(
+        _ source: String,
+        label: String,
+        pollKey: String? = nil,
+        timeoutSeconds: Int = AppleScriptTimeoutWrapper.defaultControlTimeoutSeconds,
+        logFailure: Bool = true
+    ) async throws -> String? {
+        do {
+            return try await executeAppleScript(
+                source,
+                label: label,
+                pollKey: pollKey,
+                timeoutSeconds: timeoutSeconds,
+                logFailure: logFailure
+            )
+        } catch let failure as AppleScriptFailure {
+            throw failure.playbackError
+        }
+    }
+
     /// 停止
     static func stop(_ entry: MediaEntry) async throws {
         logger.notice("stop() provider=\(entry.provider.rawValue, privacy: .public) kind=\(entry.kind.rawValue, privacy: .public)")
         switch entry.provider {
         case .appleMusic:
-            switch entry.kind {
-            case .album:
-                guard isApplicationRunning(bundleIdentifier: musicBundleID) else {
-                    logger.notice("stop(): Music.app is not running; skipping")
-                    return
-                }
-                try await runAppleScript(Self.stopMusicScript, label: "stopMusic")
-            case .playlist:
-                PlaylistPlayer.stop()
-            }
+            PlaylistPlayer.stop()
         case .spotify:
             guard isApplicationRunning(bundleIdentifier: spotifyBundleID) else {
                 logger.notice("stop(): Spotify.app is not running; skipping")
@@ -368,7 +385,12 @@ enum PlaybackEngine {
             return "stopped" & sep & sep & sep
         end if
         """
-        guard let out = try? await runAppleScript(script, label: "nowPlayingInfo", pollKey: "musicNowPlaying") else {
+        guard let out = try? await runAppleScript(
+            script,
+            label: "nowPlayingInfo",
+            pollKey: "musicNowPlaying",
+            timeoutSeconds: AppleScriptTimeoutWrapper.defaultPollTimeoutSeconds
+        ) else {
             return nil
         }
         return ExternalNowPlayingInfo.parse(delimitedOutput: out, separator: ExternalNowPlayingInfo.unitSeparator)
@@ -412,184 +434,97 @@ enum PlaybackEngine {
             return "stopped" & sep & sep & sep & sep
         end if
         """
-        guard let out = try? await runAppleScript(script, label: "spotifyNowPlayingInfo", pollKey: "spotifyNowPlaying") else {
+        guard let out = try? await runAppleScript(
+            script,
+            label: "spotifyNowPlayingInfo",
+            pollKey: "spotifyNowPlaying",
+            timeoutSeconds: AppleScriptTimeoutWrapper.defaultPollTimeoutSeconds
+        ) else {
             return nil
         }
         return ExternalNowPlayingInfo.parse(delimitedOutput: out, separator: ExternalNowPlayingInfo.unitSeparator)
     }
 
-    // MARK: - アルバム(Musicアプリ + ショートカット)
-
-    private static func playAlbum(_ entry: MediaEntry) async throws {
-        // 本アプリ内プレイヤーとSpotifyが再生中なら先に止める
-        // (二重再生の防止。PlaylistPlayer.playがMusicアプリと
-        // Spotifyを止めるのと対称)
-        PlaylistPlayer.stop()
-        await stopSpotifyApp()
-
-        // ショートカット名の解決には `shortcuts list` を使う
-        // (一覧の取得はアプリプロセスからでも動作することを確認済み)
-        let installed: [String]
-        do {
-            installed = try await listShortcutNames()
-        } catch {
-            throw PlaybackError.failed(String(localized: "Failed to list shortcuts: \(error.localizedDescription)"))
-        }
-        logger.notice("installed shortcuts: \(installed.joined(separator: " | "), privacy: .public)")
-
-        // 呼び出し名は `shortcuts list` が返す表記をそのまま使う。
-        // Shortcutsはショートカット名をNFD(濁点分解)で保存するため、
-        // ソース上のNFCリテラルをpercent-encodingして送ると
-        // run-shortcut側の名解決が失敗する(2026-11-08実機:
-        // NFC名→「Could not find the shortcut」、NFD名→成功)。
-        // SwiftのString == は正準等価で比較するためマッチ自体は
-        // NFC候補でも成立し、ここで得るのはストレージ上の表記。
-        // 優先順は候補リスト側を外側に回す(出現順では効かない)
-        guard let name = shortcutNameCandidates
-            .compactMap({ candidate in installed.first(where: { $0 == candidate }) })
-            .first else {
-            logger.error("no candidate name installed")
-            throw PlaybackError.shortcutMissing(visible: installed)
-        }
-
-        // shortcuts://run-shortcut?name=<enc>&input=<enc>
-        let encoded = "shortcuts://run-shortcut?name=\(percentEncoded(name))&input=\(percentEncoded(entry.url))"
-        guard let target = URL(string: encoded) else {
-            throw PlaybackError.failed(String(localized: "Failed to build the shortcut URL."))
-        }
-        logger.notice("opening \(encoded, privacy: .public)")
-
-        // LaunchServices経由でShortcutsアプリに実行させる(/usr/bin/open)
-        try await runTool("/usr/bin/open", [target.absoluteString])
-    }
-
-    static func listShortcutNames() async throws -> [String] {
-        let output = try await runTool("/usr/bin/shortcuts", ["list"], captureOutput: true) ?? ""
-        return output
-            .split(separator: "\n")
-            .map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty }
-    }
-
-    private static func percentEncoded(_ text: String) -> String {
-        text.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? text
-    }
-
     // MARK: - Spotify(Spotify.appをAppleScriptで制御)
+
+    /// 未起動の Spotify.app をバックグラウンド起動し、AppleEvent に応答可能になるまで待機する。
+    /// 起動直後に `play track` を送ると応答せず AppleScript がタイムアウトする事象を防ぐ。
+    private static func launchSpotifyAndWaitUntilReady() async throws {
+        guard let appURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: spotifyBundleID) else {
+            logger.error("playSpotify: Spotify.app is not installed (bundleID=\(spotifyBundleID, privacy: .public))")
+            throw PlaybackError.failed("Spotify app is not installed.")
+        }
+
+        logger.notice("playSpotify: launching Spotify.app url=\(appURL.path, privacy: .public)")
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = false
+        do {
+            _ = try await NSWorkspace.shared.openApplication(at: appURL, configuration: config)
+            logger.notice("playSpotify: openApplication returned OK; waiting for AppleEvent readiness")
+        } catch {
+            logger.error("playSpotify: failed to launch Spotify.app error=\(error.localizedDescription, privacy: .public)")
+            throw PlaybackError.failed("Failed to launch Spotify: \(error.localizedDescription)")
+        }
+
+        let deadline = Date().addingTimeInterval(spotifyLaunchReadyTimeout)
+        let probeScript = """
+        if application "Spotify" is running then
+            tell application "Spotify" to get player state as text
+        else
+            error "Spotify not running"
+        end if
+        """
+        var attempt = 0
+        while true {
+            attempt += 1
+            do {
+                let state = try await executeAppleScript(
+                    probeScript,
+                    label: "spotifyReadyProbe",
+                    timeoutSeconds: spotifyReadyProbeTimeoutSeconds,
+                    logFailure: false
+                )
+                logger.notice("playSpotify: Spotify.app ready after attempt=\(attempt, privacy: .public) state=\(state ?? "(nil)", privacy: .public)")
+                return
+            } catch let failure as AppleScriptFailure {
+                let codeText = failure.code.map(String.init) ?? "unknown"
+                if AppleScriptTimeoutWrapper.isNonTransientError(failure.code) {
+                    logger.error("playSpotify: non-transient AppleScript error during readiness probe attempt=\(attempt, privacy: .public) code=\(codeText, privacy: .public) detail=\(failure.detail, privacy: .public)")
+                    throw failure.playbackError
+                }
+                if Date() >= deadline {
+                    logger.error("playSpotify: Spotify.app readiness timed out after \(spotifyLaunchReadyTimeout, privacy: .public)s attempts=\(attempt, privacy: .public) lastCode=\(codeText, privacy: .public) lastError=\(failure.detail, privacy: .public)")
+                    throw PlaybackError.failed("Spotify did not become ready in time.")
+                }
+                logger.debug("playSpotify: Spotify.app not ready yet attempt=\(attempt, privacy: .public) code=\(codeText, privacy: .public); retrying in 0.5s")
+                try await Task.sleep(nanoseconds: spotifyLaunchPollIntervalNanoseconds)
+            }
+        }
+    }
 
     /// Spotify.appで `spotify:<kind>:<id>` のURIを再生する。
     /// アルバムもプレイリストも `play track` で再生できる(実機検証済み)。
-    /// `tell application "Spotify"` は未起動なら起動する(再生には
-    /// 起動が必要なのでここでは起動ガードを付けない)。
-    /// 未インストール・コマンド失敗は NSAppleScript のエラー→PlaybackError.failed
-    private static func playSpotify(_ entry: MediaEntry) async throws {
+    /// ただし無料プランで広告 (`spotify:ad:...`) が一時停止中の場合は `play track` が
+    /// 広告スキップ防止のためサイレント無視されるため、`play` で広告を再開する。
+    /// 未起動時は `NSWorkspace` で起動し AppleEvent 準備完了を待ってから再生スクリプトを送る。
+    /// 未インストール・起動タイムアウト・コマンド失敗は `PlaybackError.failed`。
+    private static func playSpotify(_ entry: MediaEntry) async throws -> PlaybackStartOutcome {
         // 本アプリ内プレイヤーとMusicアプリが再生中なら先に止める
-        // (二重再生の防止。playAlbum/PlaylistPlayer.playと対称)
+        // (二重再生の防止。PlaylistPlayer.playと対称)
         PlaylistPlayer.stop()
         await stopMusicApp()
-        let script = "tell application \"Spotify\" to play track \"spotify:\(entry.kind.rawValue):\(entry.id)\""
-        try await runAppleScript(script, label: "playSpotify")
-    }
-
-    /// 子プロセスが応答しなくなった場合の打ち切り時間(秒)
-    private static let toolTimeout: TimeInterval = 15
-
-    /// terminate()を無視する子プロセスにSIGKILLを送るまでの猶予(秒)
-    private static let killGracePeriod: TimeInterval = 2
-
-    /// 外部プロセスを実行する。
-    /// - 標準出力/標準エラーはプロセス終了を待たず別スレッドで排出する。
-    ///   (terminationHandler 内だけで読むと、子が64KB超を出力した時点で
-    ///   パイプバッファが満杯→子がwriteでブロック→終了しないデッドロックになる)
-    /// - `toolTimeout` 秒で応答がなければ terminate して継続を解放する。
-    @discardableResult
-    static func runTool(_ toolPath: String, _ arguments: [String], captureOutput: Bool = false) async throws -> String? {
-        logger.notice("run \(toolPath, privacy: .public) \(arguments.joined(separator: " "), privacy: .public)")
-
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: toolPath)
-        process.arguments = arguments
-
-        let stdoutPipe = Pipe()
-        let stderrPipe = Pipe()
-        process.standardOutput = stdoutPipe
-        process.standardError = stderrPipe
-
-        /// 継続の多重resume防止と、排出スレッドからの結果受け取り用
-        final class State: @unchecked Sendable {
-            let lock = NSLock()
-            var stdout = Data()
-            var stderr = Data()
-            var resumed = false
+        if !isApplicationRunning(bundleIdentifier: spotifyBundleID) {
+            try await launchSpotifyAndWaitUntilReady()
         }
-
-        return try await withCheckedThrowingContinuation { continuation in
-            let state = State()
-            @Sendable func resumeOnce(with result: Result<String?, Error>) {
-                state.lock.lock()
-                defer { state.lock.unlock() }
-                guard !state.resumed else { return }
-                state.resumed = true
-                continuation.resume(with: result)
-            }
-
-            // 排出は run() 前から開始する(パイプデッドロック防止)
-            let drained = DispatchGroup()
-            drained.enter()
-            DispatchQueue.global().async {
-                let data = stdoutPipe.fileHandleForReading.readDataToEndOfFile()
-                state.lock.lock(); state.stdout = data; state.lock.unlock()
-                drained.leave()
-            }
-            drained.enter()
-            DispatchQueue.global().async {
-                let data = stderrPipe.fileHandleForReading.readDataToEndOfFile()
-                state.lock.lock(); state.stderr = data; state.lock.unlock()
-                drained.leave()
-            }
-
-            process.terminationHandler = { proc in
-                // EOFはプロセス終了直後に来るので、排出スレッドの完了を待ってから結果を読む
-                drained.wait()
-                let stdoutText = String(data: state.stdout, encoding: .utf8) ?? ""
-                let stderrText = String(data: state.stderr, encoding: .utf8) ?? ""
-                logger.notice("exit=\(proc.terminationStatus, privacy: .public) stdout='\(stdoutText, privacy: .public)' stderr='\(stderrText, privacy: .public)'")
-
-                if proc.terminationReason == .exit && proc.terminationStatus == 0 {
-                    resumeOnce(with: .success(captureOutput ? stdoutText : nil))
-                } else {
-                    resumeOnce(with: .failure(PlaybackError.failed(
-                        (stdoutText + stderrText).isEmpty ? "exited \(proc.terminationStatus)" : (stdoutText + stderrText)
-                    )))
-                }
-            }
-
-            // タイムアウト: ハングした子プロセスを終了させ、継続を必ず一度だけ解放する
-            DispatchQueue.global().asyncAfter(deadline: .now() + Self.toolTimeout) {
-                state.lock.lock(); let done = state.resumed; state.lock.unlock()
-                guard !done else { return }
-                logger.error("timeout(\(Self.toolTimeout, privacy: .public)s): terminating \(toolPath, privacy: .public)")
-                process.terminate()
-                // terminate()を無視する子へのエスカレーション。放置すると排出スレッドと
-                // terminationHandler内のdrained.wait()が永久にリークする。
-                DispatchQueue.global().asyncAfter(deadline: .now() + Self.killGracePeriod) {
-                    if process.isRunning {
-                        logger.error("still running after terminate(); SIGKILL pid=\(process.processIdentifier, privacy: .public)")
-                        kill(process.processIdentifier, SIGKILL)
-                    }
-                }
-                resumeOnce(with: .failure(PlaybackError.failed(String(localized: "\(toolPath) timed out."))))
-            }
-
-            do {
-                try process.run()
-            } catch {
-                logger.error("spawn failed: \(error.localizedDescription, privacy: .public)")
-                // spawn失敗時は誰も書き込まないので書き込み端を閉じ、排出スレッドをEOFで抜けさせる
-                try? stdoutPipe.fileHandleForWriting.close()
-                try? stderrPipe.fileHandleForWriting.close()
-                resumeOnce(with: .failure(error))
-            }
-        }
+        let uri = "spotify:\(entry.kind.rawValue):\(entry.id)"
+        let script = SpotifyPlaybackScript.makePlayScript(uri: uri)
+        let result = try await runAppleScript(
+            script,
+            label: "playSpotify",
+            timeoutSeconds: AppleScriptTimeoutWrapper.defaultControlTimeoutSeconds
+        )
+        let outcome = SpotifyPlaybackScript.parsePlayOutcome(result)
+        logger.notice("playSpotify: result=\(result ?? "(nil)", privacy: .public) outcome=\(outcome.rawValue, privacy: .public) uri=\(uri, privacy: .public)")
+        return outcome
     }
 }
