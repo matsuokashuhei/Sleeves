@@ -2,36 +2,52 @@ import Foundation
 import MusicKit
 import os
 
-/// プレイリストを本アプリ内のプレイヤー(MusicKit ApplicationMusicPlayer)で再生する。
+/// Apple Music のアルバムおよびプレイリストを本アプリ内のプレイヤー
+/// (MusicKit ApplicationMusicPlayer)で再生する。
 ///
-/// 「音楽を再生」ショートカットはプレイリストURLを解決できない(実測済み)ため、
-/// プレイリストの再生だけこの経路を使う。音声は本アプリプロセスから出るため、
-/// Musicアプリの画面は関与しない(Now PlayingはControl Centerに表示される)。
+/// 音声は本アプリプロセスから出るため、Musicアプリの画面は関与しない
+/// (Now PlayingはControl Centerと本アプリ内のピルに表示される)。
 enum PlaylistPlayer {
 
-    private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "Playlist")
+    private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "InAppPlayer")
 
     static func play(_ entry: MediaEntry) async throws {
-        logger.notice("play() start id=\(entry.id, privacy: .public) authStatus=\(MusicAuthorization.currentStatus.rawValue, privacy: .public)")
+        logger.notice("play() start kind=\(entry.kind.rawValue, privacy: .public) id=\(entry.id, privacy: .public) authStatus=\(MusicAuthorization.currentStatus.rawValue, privacy: .public)")
 
         // MusicアプリとSpotifyが再生中なら先に止める(二重再生の防止)
         await PlaybackEngine.stopMusicApp()
         await PlaybackEngine.stopSpotifyApp()
 
-        try await MediaCatalogClient.ensureAuthorized()
+        do {
+            try await MediaCatalogClient.ensureAuthorized()
 
-        let request = MusicCatalogResourceRequest<Playlist>(matching: \.id, equalTo: MusicItemID(entry.id))
-        let response = try await request.response()
-        logger.notice("catalog response count=\(response.items.count, privacy: .public)")
-        guard let playlist = response.items.first else {
-            throw PlaybackEngine.PlaybackError.failed(String(localized: "Playlist not found: \(entry.title)"))
+            let player = ApplicationMusicPlayer.shared
+            switch entry.kind {
+            case .album:
+                let request = MusicCatalogResourceRequest<Album>(matching: \.id, equalTo: MusicItemID(entry.id))
+                let response = try await request.response()
+                logger.notice("album catalog response count=\(response.items.count, privacy: .public)")
+                guard let album = response.items.first else {
+                    throw PlaybackEngine.PlaybackError.failed(String(localized: "Album not found: \(entry.title)"))
+                }
+                player.queue = ApplicationMusicPlayer.Queue(for: [album])
+            case .playlist:
+                let request = MusicCatalogResourceRequest<Playlist>(matching: \.id, equalTo: MusicItemID(entry.id))
+                let response = try await request.response()
+                logger.notice("playlist catalog response count=\(response.items.count, privacy: .public)")
+                guard let playlist = response.items.first else {
+                    throw PlaybackEngine.PlaybackError.failed(String(localized: "Playlist not found: \(entry.title)"))
+                }
+                player.queue = ApplicationMusicPlayer.Queue(for: [playlist])
+            }
+
+            logger.notice("queue set, calling play()...")
+            try await player.play()
+            logger.notice("play() returned OK kind=\(entry.kind.rawValue, privacy: .public) id=\(entry.id, privacy: .public)")
+        } catch {
+            logger.error("play() failed kind=\(entry.kind.rawValue, privacy: .public) id=\(entry.id, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
+            throw error
         }
-
-        let player = ApplicationMusicPlayer.shared
-        player.queue = ApplicationMusicPlayer.Queue(for: [playlist])
-        logger.notice("queue set, calling play()...")
-        try await player.play()
-        logger.notice("play() returned OK")
     }
 
     static func stop() {
