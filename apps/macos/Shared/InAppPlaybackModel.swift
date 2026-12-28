@@ -15,6 +15,8 @@ import MusicKit
 enum NowPlayingSource: String, Equatable, Sendable {
     /// In-app MusicKit `ApplicationMusicPlayer` (Apple Music albums & playlists).
     case appleMusicInApp
+    /// In-app SoundCloud HTML5 Widget player (`SoundCloudPlayer`).
+    case soundcloud
     /// External `Music.app` (monitored and controlled via AppleScript).
     case musicApp
     /// External `Spotify.app` (monitored and controlled via AppleScript).
@@ -75,7 +77,7 @@ struct NowPlayingTrack: Equatable, Sendable {
             return entries.first(where: {
                 $0.provider == .spotify && $0.kind == .album && $0.title == albumTitle
             })
-        case .appleMusicInApp:
+        case .appleMusicInApp, .soundcloud:
             return nil
         }
     }
@@ -138,17 +140,18 @@ enum NowPlayingState: Equatable, Sendable {
         }
     }
 
-    /// Resolves a single unified state from the three playback sources with
+    /// Resolves a single unified state from the four playback sources with
     /// deterministic priority:
-    /// 1. Playing: `inApp` -> `musicApp` -> `spotify`
-    /// 2. Paused:  `inApp` -> `musicApp` -> `spotify`
+    /// 1. Playing: `inApp` -> `soundcloud` -> `musicApp` -> `spotify`
+    /// 2. Paused:  `inApp` -> `soundcloud` -> `musicApp` -> `spotify`
     /// 3. Otherwise `.inactive`.
     static func resolveUnified(
         inApp: NowPlayingState,
         musicApp: NowPlayingState,
-        spotify: NowPlayingState
+        spotify: NowPlayingState,
+        soundcloud: NowPlayingState = .inactive
     ) -> NowPlayingState {
-        let candidates = [inApp, musicApp, spotify]
+        let candidates = [inApp, soundcloud, musicApp, spotify]
         if let playing = candidates.first(where: { $0.isPlaying }) {
             return playing
         }
@@ -320,6 +323,8 @@ enum SpotifyPlaybackPolicy {
                 || (currentAlbumTitle == nil && activeEntryID == entry.id)
         case .playlist:
             return activeEntryID == entry.id
+        case .track:
+            return false
         }
     }
 

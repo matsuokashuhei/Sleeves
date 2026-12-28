@@ -48,10 +48,14 @@ enum MediaCatalogClient {
         allowAuthorizationPrompt: Bool = true,
         ignoreCache: Bool = false
     ) async throws -> MediaEntry {
-        if parsed.provider == .spotify {
+        switch parsed.provider {
+        case .spotify:
             return try await SpotifyCatalogClient.fetch(parsed, ignoreCache: ignoreCache)
+        case .soundcloud:
+            return try await SoundCloudCatalogClient.fetch(parsed, ignoreCache: ignoreCache)
+        case .appleMusic:
+            return try await fetchAppleMusic(parsed, allowAuthorizationPrompt: allowAuthorizationPrompt)
         }
-        return try await fetchAppleMusic(parsed, allowAuthorizationPrompt: allowAuthorizationPrompt)
     }
 
     private static func fetchAppleMusic(
@@ -112,6 +116,9 @@ enum MediaCatalogClient {
                 )
                 logger.notice("playlist ok title=\(entry.title, privacy: .public) curator=\(entry.artist, privacy: .public) artwork=\(entry.artworkURL, privacy: .public)")
                 return entry
+            case .track:
+                logger.error("fetchAppleMusic: unsupported kind=track id=\(parsed.id, privacy: .public)")
+                throw CatalogError.invalidInput
             }
         } catch {
             logger.error("fetch failed: \(String(describing: error), privacy: .public)")

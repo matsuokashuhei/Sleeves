@@ -141,6 +141,10 @@ struct SleevesApp: App {
         case .spotify:
             guard let info = await PlaybackEngine.spotifyNowPlayingInfo() else { return nil }
             return (info.isPlaying, info.album)
+        case .soundcloud:
+            return await MainActor.run {
+                (SoundCloudPlayer.shared.isPlaying, SoundCloudPlayer.shared.currentTrackTitle)
+            }
         }
     }
 

@@ -14,7 +14,8 @@ enum PlaylistPlayer {
     static func play(_ entry: MediaEntry) async throws {
         logger.notice("play() start kind=\(entry.kind.rawValue, privacy: .public) id=\(entry.id, privacy: .public) authStatus=\(MusicAuthorization.currentStatus.rawValue, privacy: .public)")
 
-        // MusicアプリとSpotifyが再生中なら先に止める(二重再生の防止)
+        // Musicアプリ・Spotify・SoundCloudが再生中なら先に止める(二重再生の防止)
+        await SoundCloudPlayer.shared.stop()
         await PlaybackEngine.stopMusicApp()
         await PlaybackEngine.stopSpotifyApp()
 
@@ -39,6 +40,8 @@ enum PlaylistPlayer {
                     throw PlaybackEngine.PlaybackError.failed(String(localized: "Playlist not found: \(entry.title)"))
                 }
                 player.queue = ApplicationMusicPlayer.Queue(for: [playlist])
+            case .track:
+                throw PlaybackEngine.PlaybackError.failed(String(localized: "Single tracks are not supported for Apple Music playback."))
             }
 
             logger.notice("queue set, calling play()...")

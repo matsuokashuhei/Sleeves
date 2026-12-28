@@ -5,12 +5,14 @@ struct MediaEntry: Codable, Identifiable, Equatable {
     enum Kind: String, Codable {
         case album
         case playlist
+        case track
     }
 
     /// 配信元サービス。旧フォーマット(キー無し)はApple Musicとして読む
     enum Provider: String, Codable {
         case appleMusic
         case spotify
+        case soundcloud
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -281,7 +283,7 @@ enum ShelfPlacement {
     }
 }
 
-/// Apple Music / SpotifyのURL・ID文字列を解析する。
+/// Apple Music / Spotify / SoundCloudのURL・ID文字列を解析する。
 /// 受け付ける形式:
 ///   1440842296
 ///   https://music.apple.com/jp/album/brown-sugar/1440842296  (?i=, music://も可)
@@ -289,6 +291,10 @@ enum ShelfPlacement {
 ///   https://open.spotify.com/album/<id>  (?si=, intl-XXプレフィックスも可)
 ///   https://open.spotify.com/playlist/<id>
 ///   spotify:album:<id> / spotify:playlist:<id>
+///   https://soundcloud.com/<user>/<track>  (www./m., ?si=, ?in= も可)
+///   https://soundcloud.com/<user>/sets/<playlist>
+///   https://api.soundcloud.com/tracks/<numericID>
+///   https://api.soundcloud.com/playlists/<numericID>
 enum MediaURLParser {
 
     struct Parsed {
@@ -325,12 +331,25 @@ enum MediaURLParser {
         if text.contains("open.spotify.com"), !text.hasPrefix("http") {
             text = "https://" + text
         }
+        if text.lowercased().contains("soundcloud.com"),
+           !text.lowercased().hasPrefix("http://"),
+           !text.lowercased().hasPrefix("https://") {
+            text = "https://" + text
+        }
 
         guard let url = URL(string: text),
               let host = url.host?.lowercased() else { return nil }
 
         if host == "open.spotify.com" {
             return parseSpotifyWebURL(url)
+        }
+
+        if host == "soundcloud.com" || host == "www.soundcloud.com" || host == "m.soundcloud.com" {
+            return parseSoundCloudWebURL(url)
+        }
+
+        if host == "api.soundcloud.com" {
+            return parseSoundCloudAPIURL(url)
         }
 
         guard host.hasSuffix("music.apple.com") else { return nil }
@@ -399,6 +418,111 @@ enum MediaURLParser {
     private static func isValidSpotifyID(_ id: String) -> Bool {
         guard id.count >= 15, id.count <= 30 else { return false }
         return id.range(of: #"^[A-Za-z0-9]+$"#, options: .regularExpression) != nil
+    }
+
+    // MARK: - SoundCloud
+
+    /// SoundCloud のシステムパス（ユーザー名ではないトップレベル予約パス）
+    private static let soundCloudSystemPaths: Set<String> = [
+        "discover", "stream", "search", "you", "upload", "pro", "go",
+        "stations", "charts", "people", "messages", "notifications",
+        "settings", "pages", "terms-of-use", "imprint", "jobs", "mobile",
+        "popular", "tags", "logout", "signin", "signup", "connect", "apps",
+        "oembed", "for-artists", "artists", "nextpro", "creators",
+        "community-guidelines", "privacy", "cookies", "help", "support",
+        "tracks", "playlists",
+    ]
+
+    /// SoundCloud のユーザー配下一覧系パス（単曲スラッグではない予約パス）
+    private static let soundCloudUserCollectionPaths: Set<String> = [
+        "tracks", "sets", "albums", "likes", "reposts",
+        "popular-tracks", "followers", "following", "comments",
+        "recommended", "spotlight", "stations",
+    ]
+
+    private static func isSafeSoundCloudSegment(_ segment: String) -> Bool {
+        !segment.isEmpty && !segment.contains("~") && !segment.contains("/") && !segment.contains(":")
+    }
+
+    private static func isSafeSoundCloudDiscoverSlug(_ segment: String) -> Bool {
+        guard !segment.isEmpty, !segment.contains("~"), !segment.contains("/") else { return false }
+        return !segment.unicodeScalars.contains {
+            CharacterSet.whitespacesAndNewlines.contains($0) || CharacterSet.controlCharacters.contains($0)
+        }
+    }
+
+    private static func parseSoundCloudWebURL(_ url: URL) -> Parsed? {
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard parts.count == 2 || parts.count == 3 else { return nil }
+
+        // Discover 系システムプレイリスト: /discover/sets/<slug>
+        // <slug> は weekly::matsuokashuhei 等のように ':' を含むため、
+        // ファイル名安全な ID へ ':' -> '%3A' エスケープして格納する。
+        if parts.count == 3,
+           parts[0].lowercased() == "discover",
+           parts[1].lowercased() == "sets" {
+            let slug = parts[2]
+            guard isSafeSoundCloudDiscoverSlug(slug) else { return nil }
+            let encodedSlug = slug.replacingOccurrences(of: ":", with: "%3A")
+            return Parsed(
+                kind: .playlist,
+                provider: .soundcloud,
+                country: "",
+                id: "sc~discover~sets~\(encodedSlug)"
+            )
+        }
+
+        guard parts.allSatisfy(isSafeSoundCloudSegment) else { return nil }
+
+        let user = parts[0]
+        guard !soundCloudSystemPaths.contains(user.lowercased()) else { return nil }
+
+        if parts.count == 2 {
+            let track = parts[1]
+            guard !soundCloudUserCollectionPaths.contains(track.lowercased()) else { return nil }
+            return Parsed(
+                kind: .track,
+                provider: .soundcloud,
+                country: "",
+                id: "sc~\(user)~\(track)"
+            )
+        }
+
+        // parts.count == 3: /<user>/sets/<playlist>
+        guard parts[1].lowercased() == "sets" else { return nil }
+        let playlist = parts[2]
+        return Parsed(
+            kind: .playlist,
+            provider: .soundcloud,
+            country: "",
+            id: "sc~\(user)~sets~\(playlist)"
+        )
+    }
+
+    private static func parseSoundCloudAPIURL(_ url: URL) -> Parsed? {
+        let parts = url.path.split(separator: "/").map(String.init)
+        guard parts.count == 2 else { return nil }
+        let numericID = parts[1]
+        guard !numericID.isEmpty, numericID.allSatisfy(\.isNumber) else { return nil }
+
+        switch parts[0].lowercased() {
+        case "tracks":
+            return Parsed(
+                kind: .track,
+                provider: .soundcloud,
+                country: "",
+                id: "sc~tracks~\(numericID)"
+            )
+        case "playlists":
+            return Parsed(
+                kind: .playlist,
+                provider: .soundcloud,
+                country: "",
+                id: "sc~playlists~\(numericID)"
+            )
+        default:
+            return nil
+        }
     }
 }
 
@@ -471,6 +595,8 @@ enum SpotifyPageParser {
         case .playlist:
             if segments.count >= 2, segments[0] == "Playlist" { return segments[1] }
             return "Spotify"
+        case .track:
+            return segments.first ?? ""
         }
     }
 
@@ -521,5 +647,231 @@ enum SpotifyPageParser {
             }
         }
         return nil
+    }
+}
+
+/// SoundCloud の ID 変換・oEmbed レスポンス整形に関する純ロジック。
+/// Shared/MediaEntry.swift に置くことで SleevesTests から直接テストできる。
+enum SoundCloudPageParser {
+
+    /// ファイル名安全な内部 ID (`sc~...`) から正規 SoundCloud URL を復元する。
+    /// - `sc~<user>~<track>` → `https://soundcloud.com/<user>/<track>`
+    /// - `sc~<user>~sets~<slug>` → `https://soundcloud.com/<user>/sets/<slug>`
+    /// - `sc~tracks~<num>` → `https://api.soundcloud.com/tracks/<num>`
+    /// - `sc~playlists~<num>` → `https://api.soundcloud.com/playlists/<num>`
+    static func canonicalURL(fromID id: String) -> String? {
+        let parts = id.split(separator: "~", omittingEmptySubsequences: false).map(String.init)
+        guard parts.first == "sc" else { return nil }
+
+        if parts.count == 3 {
+            let second = parts[1]
+            let third = parts[2]
+            guard !second.isEmpty, !third.isEmpty else { return nil }
+            if second == "tracks", third.allSatisfy(\.isNumber) {
+                return "https://api.soundcloud.com/tracks/\(third)"
+            }
+            if second == "playlists", third.allSatisfy(\.isNumber) {
+                return "https://api.soundcloud.com/playlists/\(third)"
+            }
+            return "https://soundcloud.com/\(second)/\(third)"
+        }
+
+        if parts.count == 4 {
+            let user = parts[1]
+            let literalSets = parts[2]
+            let slug = parts[3]
+            guard !user.isEmpty, literalSets == "sets", !slug.isEmpty else { return nil }
+            if user.lowercased() == "discover" {
+                let decodedSlug = slug
+                    .replacingOccurrences(of: "%3A", with: ":")
+                    .replacingOccurrences(of: "%3a", with: ":")
+                return "https://soundcloud.com/discover/sets/\(decodedSlug)"
+            }
+            return "https://soundcloud.com/\(user)/sets/\(slug)"
+        }
+
+        return nil
+    }
+
+    /// URL が SoundCloud Discover セット（`/discover/sets/<slug>`）かどうかを判定する。
+    static func isDiscoverSetURL(_ url: String) -> Bool {
+        guard let parsed = MediaURLParser.parse(url) else { return false }
+        return isDiscoverSetID(parsed.id)
+    }
+
+    /// 内部 ID が SoundCloud Discover セット（`sc~discover~sets~<encodedSlug>`）かどうかを判定する。
+    static func isDiscoverSetID(_ id: String) -> Bool {
+        let parts = id.split(separator: "~", omittingEmptySubsequences: false).map(String.init)
+        return parts.count == 4
+            && parts[0] == "sc"
+            && parts[1].lowercased() == "discover"
+            && parts[2] == "sets"
+            && !parts[3].isEmpty
+    }
+
+    /// `document.title` や DOM 見出しから SoundCloud 固有のサフィックス・改行後サブタイトル・
+    /// 末尾に連結された `PRIVATE` バッジを除去してトリムする。
+    static func cleanPageTitle(_ rawTitle: String) -> String {
+        // 複数行（例: "Weekly WavePRIVATE\nMade for matsuokashuhei"）は先頭の非空行のみ採用する
+        let firstLine = rawTitle
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .first(where: { !$0.isEmpty }) ?? ""
+
+        var result = firstLine
+
+        // DOM の innerText でタイトル直後にスペースなしで連結された PRIVATE バッジを除去する
+        if result.hasSuffix("PRIVATE") && result.count > "PRIVATE".count {
+            let prefix = String(result.dropLast("PRIVATE".count))
+            if let lastChar = prefix.last, !lastChar.isWhitespace {
+                let trimmedPrefix = prefix.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !trimmedPrefix.isEmpty {
+                    result = trimmedPrefix
+                }
+            }
+        }
+
+        let suffixes = [
+            " | Listen online for free on SoundCloud",
+            " | Free Listening on SoundCloud",
+            " | Listen on SoundCloud",
+            " on SoundCloud",
+            " - SoundCloud",
+        ]
+        for suffix in suffixes {
+            if let range = result.range(of: suffix, options: [.anchored, .backwards, .caseInsensitive]) {
+                result.removeSubrange(range)
+                result = result.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+        }
+        return result
+    }
+
+    /// URL が SoundCloud ユーザーアバター画像（`avatars-` / `default_avatar`）かどうかを判定する。
+    static func isAvatarArtworkURL(_ urlString: String) -> Bool {
+        let lower = urlString.lowercased()
+        return lower.contains("/avatars-") || lower.contains("default_avatar")
+    }
+
+    /// 候補リストから最適なプレイリスト／トラックのアートワーク URL を選ぶ。
+    /// - CSS `background-image: url(...)` 形式を自動展開する
+    /// - ユーザーアバター（`/avatars-`）や非 HTTP(S)・トラッキングピクセル等を除外する
+    /// - `i1.sndcdn.com/artworks-...` の低解像度サイズ指定を `t500x500` に引き上げる
+    static func selectBestArtworkURL(from candidates: [String]) -> String? {
+        for raw in candidates {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty else { continue }
+
+            let extracted: String
+            if trimmed.lowercased().contains("url(") {
+                guard let url = extractCSSBackgroundImageURL(trimmed) else { continue }
+                extracted = url
+            } else {
+                extracted = trimmed
+            }
+
+            guard extracted.hasPrefix("http://") || extracted.hasPrefix("https://") else { continue }
+            guard !isAvatarArtworkURL(extracted) else { continue }
+
+            let lower = extracted.lowercased()
+            if lower.contains("cookielaw.org") || lower.contains("1x1-pixel") {
+                continue
+            }
+
+            return upgradeArtworkResolution(extracted)
+        }
+        return nil
+    }
+
+    /// `sndcdn.com` の `artworks-` 画像が低解像度サイズ（`-large`, `-t120x120` 等）の場合に
+    /// `-t500x500` へ引き上げる。すでに `t500x500` / `t1080x1080` / `original` の場合はそのまま返す。
+    static func upgradeArtworkResolution(_ urlString: String) -> String {
+        guard urlString.lowercased().contains("/artworks-") else {
+            return urlString
+        }
+        let lowResTokens = ["-mini.", "-tiny.", "-small.", "-badge.", "-t67x67.", "-large.", "-t120x120.", "-t200x200.", "-t300x300."]
+        for token in lowResTokens {
+            if let range = urlString.range(of: token, options: [.backwards, .caseInsensitive]) {
+                var upgraded = urlString
+                upgraded.replaceSubrange(range, with: "-t500x500.")
+                return upgraded
+            }
+        }
+        return urlString
+    }
+
+    /// CSS の `background-image` 値（`url("https://...")` / `url('https://...')` / `url(https://...)`）から
+    /// URL を抽出する。見つからない場合は nil。
+    static func extractCSSBackgroundImageURL(_ cssValue: String) -> String? {
+        guard let pattern = try? NSRegularExpression(
+            pattern: #"url\(\s*["']?(https?://[^"'\)\s]+)["']?\s*\)"#,
+            options: [.caseInsensitive]
+        ) else {
+            return nil
+        }
+        let range = NSRange(cssValue.startIndex..., in: cssValue)
+        guard let match = pattern.firstMatch(in: cssValue, range: range),
+              let urlRange = Range(match.range(at: 1), in: cssValue) else {
+            return nil
+        }
+        let extracted = String(cssValue[urlRange]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return extracted.isEmpty ? nil : extracted
+    }
+
+    /// oEmbed が返す `"Flickermood by Forss"` 形式のタイトルから末尾の `" by <authorName>"` を除去する。
+    /// まず完全一致で判定し、一致しない場合や除去後に空になる場合は元のトリム済みタイトルを返す。
+    static func cleanTitle(oEmbedTitle: String, authorName: String?) -> String {
+        let trimmed = oEmbedTitle.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let author = authorName?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !author.isEmpty else {
+            return trimmed
+        }
+        let suffix = " by \(author)"
+        if trimmed.hasSuffix(suffix) {
+            let stripped = String(trimmed.dropLast(suffix.count))
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if !stripped.isEmpty {
+                return stripped
+            }
+        }
+        return trimmed
+    }
+
+    /// oEmbed HTML の `<iframe ... src="https://w.soundcloud.com/player/?...url=...">` から
+    /// デコード済みの `url` クエリパラメータを抽出する。
+    static func extractWidgetResourceURL(fromOEmbedHTML html: String) -> String? {
+        guard let iframePattern = try? NSRegularExpression(
+            pattern: #"<iframe\b[^>]*>"#,
+            options: [.caseInsensitive]
+        ) else {
+            return nil
+        }
+        let range = NSRange(html.startIndex..., in: html)
+        guard let match = iframePattern.firstMatch(in: html, range: range),
+              let tagRange = Range(match.range, in: html) else {
+            return nil
+        }
+        let tag = String(html[tagRange])
+
+        var rawSrc: String?
+        for quote in ["\"", "'"] {
+            if let srcPattern = try? NSRegularExpression(
+                pattern: "\\ssrc\\s*=\\s*\(quote)([^\(quote)]*)\(quote)",
+                options: [.caseInsensitive]
+            ), let srcMatch = srcPattern.firstMatch(in: tag, range: NSRange(tag.startIndex..., in: tag)),
+               let valueRange = Range(srcMatch.range(at: 1), in: tag) {
+                rawSrc = String(tag[valueRange])
+                break
+            }
+        }
+        guard let rawSrc else { return nil }
+
+        let decodedSrc = SpotifyPageParser.decodeHTMLEntities(rawSrc)
+        guard let components = URLComponents(string: decodedSrc),
+              let resourceURL = components.queryItems?.first(where: { $0.name == "url" })?.value,
+              !resourceURL.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        return resourceURL
     }
 }

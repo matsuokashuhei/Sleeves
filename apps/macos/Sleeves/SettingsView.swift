@@ -98,6 +98,10 @@ struct SettingsView: View {
                         Section {
                             AppIconPicker()
                         }
+                        // SoundCloud アカウント連携もアプリ全体共通の設定
+                        Section {
+                            SoundCloudAccountSection()
+                        }
                         #if DEBUG
                         // 展示モード切替(Debugビルド専用・アプリ全体共通)
                         Section {
@@ -415,6 +419,49 @@ private struct DeleteConfirmationToggle: View {
                 store.updateSettings(s)
             }
         )
+    }
+}
+
+/// SoundCloud アカウントのログイン状態表示とサインイン / サインアウト操作。
+/// アプリ全体共通の設定のため、フォーカス中シェルフの有無にかかわらず表示する。
+private struct SoundCloudAccountSection: View {
+
+    private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "UI")
+
+    @ObservedObject private var auth = SoundCloudAuthManager.shared
+    @State private var isSigningOut = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("SoundCloud")
+                Spacer()
+                Text(auth.isSignedIn ? "Signed in" : "Not signed in")
+                    .foregroundStyle(auth.isSignedIn ? .primary : .secondary)
+                if auth.isSignedIn {
+                    Button("Sign out") {
+                        Self.logger.notice("settings: SoundCloud sign out button clicked")
+                        isSigningOut = true
+                        Task {
+                            await auth.signOut()
+                            isSigningOut = false
+                        }
+                    }
+                    .disabled(isSigningOut)
+                } else {
+                    Button("Sign in to SoundCloud…") {
+                        Self.logger.notice("settings: SoundCloud sign in button clicked")
+                        auth.openSignInWindow()
+                    }
+                }
+            }
+            Text("Sign in to add and play Discover playlists and SoundCloud Go+ tracks.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .task {
+            await auth.refreshAuthStatus()
+        }
     }
 }
 
