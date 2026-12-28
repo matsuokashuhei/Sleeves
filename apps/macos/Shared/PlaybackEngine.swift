@@ -33,6 +33,9 @@ enum PlaybackEngine {
             outcome = .started
         case .spotify:
             outcome = try await playSpotify(entry)
+        case .soundcloud:
+            try await SoundCloudPlayer.shared.play(entry)
+            outcome = .started
         }
         logger.notice("play() requested OK outcome=\(outcome.rawValue, privacy: .public)")
         return outcome
@@ -197,6 +200,8 @@ enum PlaybackEngine {
                 return
             }
             try await runAppleScript(Self.stopSpotifyScript, label: "stopSpotify")
+        case .soundcloud:
+            await SoundCloudPlayer.shared.stop()
         }
     }
 
@@ -509,9 +514,10 @@ enum PlaybackEngine {
     /// 未起動時は `NSWorkspace` で起動し AppleEvent 準備完了を待ってから再生スクリプトを送る。
     /// 未インストール・起動タイムアウト・コマンド失敗は `PlaybackError.failed`。
     private static func playSpotify(_ entry: MediaEntry) async throws -> PlaybackStartOutcome {
-        // 本アプリ内プレイヤーとMusicアプリが再生中なら先に止める
+        // 本アプリ内プレイヤー(Apple Music / SoundCloud)とMusicアプリが再生中なら先に止める
         // (二重再生の防止。PlaylistPlayer.playと対称)
         PlaylistPlayer.stop()
+        await SoundCloudPlayer.shared.stop()
         await stopMusicApp()
         if !isApplicationRunning(bundleIdentifier: spotifyBundleID) {
             try await launchSpotifyAndWaitUntilReady()

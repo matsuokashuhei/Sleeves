@@ -31,6 +31,8 @@ final class PlaybackMonitor: ObservableObject {
     @Published private(set) var currentInAppArtwork: MusicKit.Artwork?
     /// Spotify.app側の再生状態
     @Published private(set) var spotifyPlaying = false
+    /// SoundCloud Widget プレイヤーの再生状態
+    @Published private(set) var soundcloudPlaying = false
     /// Musicアプリで再生中のアルバム名
     @Published private(set) var currentAlbumTitle: String?
     /// Spotify.appで再生中のアルバム名(`album of current track`)
@@ -53,6 +55,7 @@ final class PlaybackMonitor: ObservableObject {
     private var inAppState: NowPlayingState = .inactive
     private var musicAppState: NowPlayingState = .inactive
     private var spotifyState: NowPlayingState = .inactive
+    private var soundcloudState: NowPlayingState = .inactive
     /// SpotifyはAppleScriptにstopがなくpauseのみのため、ユーザー操作で停止・切替した直後の
     /// `.paused` ポーリング結果でピルが復活しないよう抑止するフラグ。
     private var spotifyPausedDismissed = false
@@ -103,9 +106,17 @@ final class PlaybackMonitor: ObservableObject {
                 self?.syncInAppPlaybackState()
             }
             .store(in: &cancellables)
+
+        // SoundCloudPlayer の状態変化・曲送りを2秒ポーリングを待たずに即時反映する
+        SoundCloudPlayer.shared.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.syncSoundCloudPlaybackState()
+            }
+            .store(in: &cancellables)
     }
 
-    var isPlaying: Bool { musicAppPlaying || inAppPlaying || spotifyPlaying }
+    var isPlaying: Bool { musicAppPlaying || inAppPlaying || spotifyPlaying || soundcloudPlaying }
 
     /// このエントリが「再生中」かどうか。
     /// 再生要求から実際の再生開始を観測できるまで数秒かかるため、
@@ -125,6 +136,8 @@ final class PlaybackMonitor: ObservableObject {
                     || (musicAppPlaying && currentAlbumTitle == entry.title)
             case .playlist:
                 return inAppPlaying && activeEntryID == entry.id
+            case .track:
+                return false
             }
         case .spotify:
             return SpotifyPlaybackPolicy.isEntryPlayingNow(
@@ -133,6 +146,8 @@ final class PlaybackMonitor: ObservableObject {
                 currentAlbumTitle: currentSpotifyAlbumTitle,
                 activeEntryID: activeEntryID
             )
+        case .soundcloud:
+            return soundcloudPlaying && activeEntryID == entry.id
         }
     }
 
@@ -229,6 +244,7 @@ final class PlaybackMonitor: ObservableObject {
         musicAppState = buildMusicAppState(from: info, visibleEntries: visibleEntries)
         spotifyState = buildSpotifyState(from: sinfo, visibleEntries: visibleEntries)
         syncInAppPlaybackState()
+        syncSoundCloudPlaybackState()
 
         // 一時停止中(.paused)の間はピルを残すため activeEntryID / activeEntry を維持する
         if !isPlaying, !nowPlayingState.isPaused, activeEntryID != nil, activeEntryID != pendingEntryID {
@@ -237,6 +253,7 @@ final class PlaybackMonitor: ObservableObject {
             musicAppState = buildMusicAppState(from: info, visibleEntries: visibleEntries)
             spotifyState = buildSpotifyState(from: sinfo, visibleEntries: visibleEntries)
             syncInAppPlaybackState()
+            syncSoundCloudPlaybackState()
         }
 
         // pending中のエントリが実際に鳴り始めたか確認する。
@@ -352,6 +369,7 @@ final class PlaybackMonitor: ObservableObject {
             && status == .playing
             && !musicAppPlaying
             && !spotifyPlaying
+            && !soundcloudPlaying
 
         guard isActiveInApp || allowUnownedInApp else {
             if inAppPlaying {
@@ -413,11 +431,64 @@ final class PlaybackMonitor: ObservableObject {
         updateUnifiedNowPlayingState()
     }
 
+    private func syncSoundCloudPlaybackState() {
+        let player = SoundCloudPlayer.shared
+        let ownsSoundCloud = activeEntry?.provider == .soundcloud
+            || pendingEntry?.provider == .soundcloud
+
+        guard ownsSoundCloud else {
+            if soundcloudPlaying { soundcloudPlaying = false }
+            soundcloudState = .inactive
+            updateUnifiedNowPlayingState()
+            return
+        }
+
+        let newPlaying = player.isPlaying
+        if soundcloudPlaying != newPlaying {
+            soundcloudPlaying = newPlaying
+        }
+
+        if newPlaying, let pending = pendingEntry, pending.provider == .soundcloud {
+            Self.logger.notice("pending SoundCloud playback confirmed for '\(pending.title, privacy: .public)'")
+            clearPending()
+        }
+
+        let sourceEntry = (activeEntry?.provider == .soundcloud ? activeEntry : nil)
+            ?? (pendingEntry?.provider == .soundcloud ? pendingEntry : nil)
+        let entryID = sourceEntry?.id ?? activeEntryID
+        let fallbackTitle = sourceEntry?.title
+        let fallbackArtist = sourceEntry?.artist
+        let fallbackArtworkURL = sourceEntry.flatMap { URL(string: $0.artworkURL) }
+
+        if let track = NowPlayingTrack.make(
+            source: .soundcloud,
+            entryID: entryID,
+            albumTitle: nil,
+            title: player.currentTrackTitle ?? fallbackTitle,
+            subtitle: player.currentTrackArtist,
+            fallbackArtist: fallbackArtist,
+            artworkURL: player.currentTrackArtworkURL ?? fallbackArtworkURL
+        ) {
+            if player.isPlaying {
+                soundcloudState = .playing(track)
+            } else if player.isPaused, activeEntry?.provider == .soundcloud {
+                soundcloudState = .paused(track)
+            } else {
+                soundcloudState = .inactive
+            }
+        } else {
+            soundcloudState = .inactive
+        }
+
+        updateUnifiedNowPlayingState()
+    }
+
     private func updateUnifiedNowPlayingState() {
         let resolved = NowPlayingState.resolveUnified(
             inApp: inAppState,
             musicApp: musicAppState,
-            spotify: spotifyState
+            spotify: spotifyState,
+            soundcloud: soundcloudState
         )
         if nowPlayingState != resolved {
             nowPlayingState = resolved
@@ -442,6 +513,9 @@ final class PlaybackMonitor: ObservableObject {
                     await PlaybackEngine.toggleSpotifyPlayPause()
                     await self.refresh()
                 }
+            case .soundcloud:
+                SoundCloudPlayer.shared.pause()
+                syncSoundCloudPlaybackState()
             }
         case .paused(let track):
             Self.logger.notice("nowPlaying resume requested: source=\(track.source.rawValue, privacy: .public) title=\(track.title, privacy: .public)")
@@ -466,6 +540,9 @@ final class PlaybackMonitor: ObservableObject {
                     await PlaybackEngine.toggleSpotifyPlayPause()
                     await self.refresh()
                 }
+            case .soundcloud:
+                SoundCloudPlayer.shared.resume()
+                syncSoundCloudPlaybackState()
             }
         case .inactive:
             Self.logger.notice("nowPlaying play/pause ignored (inactive)")
@@ -498,6 +575,8 @@ final class PlaybackMonitor: ObservableObject {
                 await PlaybackEngine.nextSpotifyTrack()
                 await self.refresh()
             }
+        case .soundcloud:
+            SoundCloudPlayer.shared.skipToNext()
         }
     }
 
@@ -527,6 +606,8 @@ final class PlaybackMonitor: ObservableObject {
                 await PlaybackEngine.previousSpotifyTrack()
                 await self.refresh()
             }
+        case .soundcloud:
+            SoundCloudPlayer.shared.skipToPrevious()
         }
     }
 
@@ -566,24 +647,44 @@ final class PlaybackMonitor: ObservableObject {
                 await PlaybackEngine.stopSpotifyApp()
                 await self.refresh()
             }
+        case .soundcloud:
+            clearPending()
+            if activeEntry?.provider == .soundcloud {
+                activeEntry = nil
+                activeEntryID = nil
+            }
+            SoundCloudPlayer.shared.stop()
+            soundcloudState = .inactive
+            if soundcloudPlaying { soundcloudPlaying = false }
+            updateUnifiedNowPlayingState()
+            Task { await self.refresh() }
         }
     }
 
     /// 表示枚数の縮小などでアクティブなエントリが非表示になった場合に
-    /// in-app再生(Apple Music アルバム/プレイリスト)を止める。
+    /// in-app再生(Apple Music アルバム/プレイリスト、SoundCloud)を止める。
     /// 非表示スロットには停止UIが無いため、放置するとアプリを終了するまで
     /// 止められない。外部Musicアプリ側の再生はMusicアプリから止められるので対象外。
     /// 複数シェルフがあるので、どれかのシェルフで表示されていれば止めない。
     func stopIfActiveEntryHidden() {
-        let isInAppPaused = inAppState.isPaused
-        guard inAppPlaying || isInAppPaused, let id = activeEntryID else { return }
+        let isInAppActive = inAppPlaying || inAppState.isPaused
+        let isSoundCloudActive = soundcloudPlaying || soundcloudState.isPaused
+        guard isInAppActive || isSoundCloudActive, let id = activeEntryID else { return }
         let visibleIDs = ShelfManager.shared.allVisibleEntryIDs
         guard !visibleIDs.contains(id) else { return }
         Self.logger.notice("active entry \(id, privacy: .public) is now hidden; stopping in-app playback")
-        PlaylistPlayer.stop()
+        if isInAppActive {
+            PlaylistPlayer.stop()
+        }
+        if isSoundCloudActive {
+            SoundCloudPlayer.shared.stop()
+            soundcloudState = .inactive
+            if soundcloudPlaying { soundcloudPlaying = false }
+        }
         activeEntry = nil
         activeEntryID = nil
         syncInAppPlaybackState()
+        syncSoundCloudPlaybackState()
         Task { await refresh() }
     }
 
@@ -623,14 +724,27 @@ final class PlaybackMonitor: ObservableObject {
                 activeEntryID = nil
                 spotifyPausedDismissed = true
                 spotifyState = .inactive
+            case .soundcloud:
+                try await PlaybackEngine.stop(entry)
+                activeEntry = nil
+                activeEntryID = nil
+                soundcloudState = .inactive
+                if soundcloudPlaying { soundcloudPlaying = false }
             }
             syncInAppPlaybackState()
+            syncSoundCloudPlaybackState()
         } else if entry.provider == .appleMusic,
                   inAppState.isPaused,
                   activeEntryID == entry.id {
             Self.logger.notice("resume paused in-app \(entry.kind.rawValue, privacy: .public) \(entry.title, privacy: .public)")
             try await PlaylistPlayer.resume()
             syncInAppPlaybackState()
+        } else if entry.provider == .soundcloud,
+                  soundcloudState.isPaused,
+                  activeEntryID == entry.id {
+            Self.logger.notice("resume paused soundcloud \(entry.kind.rawValue, privacy: .public) \(entry.title, privacy: .public)")
+            SoundCloudPlayer.shared.resume()
+            syncSoundCloudPlaybackState()
         } else {
             Self.logger.notice("play \(entry.title, privacy: .public)")
             let previousActiveEntry = activeEntry
@@ -646,8 +760,16 @@ final class PlaybackMonitor: ObservableObject {
                 if inAppPlaying { inAppPlaying = false }
                 inAppState = .inactive
                 if currentInAppArtwork != nil { currentInAppArtwork = nil }
-                updateUnifiedNowPlayingState()
             }
+            if entry.provider != .soundcloud {
+                if activeEntry?.provider == .soundcloud {
+                    activeEntry = nil
+                    activeEntryID = nil
+                }
+                if soundcloudPlaying { soundcloudPlaying = false }
+                soundcloudState = .inactive
+            }
+            updateUnifiedNowPlayingState()
             pendingEntry = entry
             pendingEntryID = entry.id
             pendingSince = Date()
@@ -678,6 +800,7 @@ final class PlaybackMonitor: ObservableObject {
                 )
             }
             syncInAppPlaybackState()
+            syncSoundCloudPlaybackState()
             // Spotifyアルバムはポーリングが追いつくまで再生中タイトルを
             // 先に入れておく(pending→再生中の見た目の繋ぎ。広告再開時は仮代入しない)
             if resolution.shouldPrimeAlbumTitle {

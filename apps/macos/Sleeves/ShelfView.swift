@@ -845,12 +845,51 @@ struct ShelfView: View {
             ]
         )
         let menu = NSMenu()
-        menu.items = [refreshItem, NSMenuItem.separator(), deleteItem]
+        var items: [NSMenuItem] = []
+        var targets: [ClosureActionTarget] = [refreshTarget, deleteTarget]
+
+        if entry.provider == .soundcloud {
+            let openTarget = ClosureActionTarget {
+                let rawURL = !entry.url.isEmpty
+                    ? entry.url
+                    : (SoundCloudPageParser.canonicalURL(fromID: entry.id) ?? "")
+                Self.logger.notice("open on SoundCloud requested: entry='\(entry.title, privacy: .public)' id=\(entry.id, privacy: .public) url=\(rawURL, privacy: .public)")
+                if let url = URL(string: rawURL) {
+                    NSWorkspace.shared.open(url)
+                } else {
+                    Self.logger.error("open on SoundCloud failed: invalid URL '\(rawURL, privacy: .public)'")
+                }
+            }
+            let openItem = NSMenuItem(
+                title: String(localized: "Open on SoundCloud"),
+                action: #selector(ClosureActionTarget.invoke),
+                keyEquivalent: ""
+            )
+            openItem.target = openTarget
+            items.append(openItem)
+            targets.append(openTarget)
+        }
+
+        items.append(refreshItem)
+        items.append(NSMenuItem.separator())
+        items.append(deleteItem)
+        menu.items = items
         // NSMenuItem.targetは保持されないので、メニューが閉じるまで
         // contextMenuTargets(@Stateの配列)で生かしておく
-        contextMenuTargets.append(contentsOf: [refreshTarget, deleteTarget])
+        contextMenuTargets.append(contentsOf: targets)
         defer { contextMenuTargets.removeAll() }
         NSMenu.popUpContextMenu(menu, with: event, for: window.contentView ?? NSView())
+    }
+
+    private static func localizedKindName(_ kind: MediaEntry.Kind) -> String {
+        switch kind {
+        case .album:
+            return String(localized: "album")
+        case .playlist:
+            return String(localized: "playlist")
+        case .track:
+            return String(localized: "track")
+        }
     }
 
     /// グリッド座標にあるレコード。隙間・余白・空きスロットはnil
@@ -1381,7 +1420,7 @@ struct ShelfView: View {
                     Self.logger.notice("drop add: added '\(entry.title, privacy: .public)' at slot=\(entry.slotIndex, privacy: .public)")
                 case .duplicate:
                     Self.logger.notice("drop add: duplicate id=\(parsed.id, privacy: .public)")
-                    let kindName = String(localized: parsed.kind == .album ? "album" : "playlist")
+                    let kindName = Self.localizedKindName(parsed.kind)
                     addError = String(localized: "This \(kindName) is already on the shelf.")
                 case .full:
                     Self.logger.notice("drop add: shelf full capacity=\(self.store.capacity, privacy: .public)")
@@ -1407,7 +1446,7 @@ struct ShelfView: View {
         Self.logger.notice("cross-shelf transfer: '\(entry.title, privacy: .public)' \(payload.sourceShelfID, privacy: .public)→\(self.shelfID, privacy: .public) slot=\(s ?? -1, privacy: .public)")
         if store.contains(entry.id, provider: entry.provider) {
             Self.logger.notice("cross-shelf transfer rejected: duplicate id=\(entry.id, privacy: .public)")
-            let kindName = String(localized: entry.kind == .album ? "album" : "playlist")
+            let kindName = Self.localizedKindName(entry.kind)
             addError = String(localized: "This \(kindName) is already on the shelf.")
             return false
         }

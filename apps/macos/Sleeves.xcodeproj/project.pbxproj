@@ -21,12 +21,15 @@
 		2E8C389857C1556F4D6D052F /* PlaybackEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DC6AC4B510D4A4D2DA56E46 /* PlaybackEngine.swift */; };
 		2FE54E5E5B93AEC32E7418BF /* LedgeShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 086B44049079FAEA087AF0B9 /* LedgeShelfPlugin.swift */; };
 		30B84BA64C52BAD9C2413A33 /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 6AD8663D9E76266BD870B58D /* InfoPlist.xcstrings */; };
+		30F953C25D60D049B6F1B2B2 /* SoundCloudAuthManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56A308EBEFEEE04AE326E099 /* SoundCloudAuthManager.swift */; };
 		310FFDE0F22927F2D9523CB3 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D083D74A069253F8439FEA6 /* SettingsView.swift */; };
 		36AA3D27CC42CA0475A7F5D4 /* LeanDepthPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9EAADDE08E532A0604AC4A9 /* LeanDepthPlugin.swift */; };
 		372A3C70C8A5D581FE429A7C /* ShelfLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1EF8D833721573FDAD23516 /* ShelfLimits.swift */; };
 		3B6B8F6C2C4AAEF2F96C35E5 /* OnboardingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 479DDC8C2F2E386F64AEF5EE /* OnboardingModel.swift */; };
 		3C11C692A4C70FE83F933285 /* ShelfPlugins.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0944596EE621102CE8CDC718 /* ShelfPlugins.swift */; };
 		3C987C873150E4CADB4A85AD /* OnboardingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 479DDC8C2F2E386F64AEF5EE /* OnboardingModel.swift */; };
+		3D630683920E7712BE36028E /* SoundCloudCatalogClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B60DAF8B2BEEE063E3B652D9 /* SoundCloudCatalogClient.swift */; };
+		4957DE2F240F695ECFBDFA23 /* SoundCloudTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8DD3ADEFE6FDC0325D70A7B /* SoundCloudTests.swift */; };
 		4AE494D244CC9639A447F3BC /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 4C79D0C8B123222CEDDB7821 /* Localizable.xcstrings */; };
 		4B8F700E33758804FFFA85B7 /* ClotheslineClothMetalRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 10B793EC6853C62B94C92A97 /* ClotheslineClothMetalRenderer.swift */; };
 		4FD9D33F8E582761FB828463 /* WallPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3CD7827CF7BEC4D0337E54F /* WallPlugin.swift */; };
@@ -60,7 +63,9 @@
 		A4542433A9501656DB1F8D05 /* AppIconImageProcessor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */; };
 		A57621AFD02F86992E7D0CA1 /* Fraunces-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5D4914D625D7F67121B2CB66 /* Fraunces-SemiBold.ttf */; };
 		A69289ADA2FEDCBDD143DE97 /* ShelfLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1EF8D833721573FDAD23516 /* ShelfLimits.swift */; };
+		AB4052C376B149DF0C5C941D /* SoundCloudPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03021672CEDF7DFA07C66400 /* SoundCloudPlayer.swift */; };
 		B1FF60D655ABFA2C7CBD995E /* PegboardNeonAnimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 915ECA48E8B40E2FDFB3873F /* PegboardNeonAnimator.swift */; };
+		BE47B100E53B2E7F345503A4 /* SoundCloudWebMetadataFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E796A0DD7A810751639FF9F /* SoundCloudWebMetadataFetcher.swift */; };
 		C4B88742C039AEAD682F2679 /* SocialShareServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEED9E0059C2F2F2C6310524 /* SocialShareServices.swift */; };
 		CB160F3DD3AFF9982069A66C /* WindowGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 746AFC0300C12CB0FE1CF9E9 /* WindowGlass.swift */; };
 		CB68D68D5101E5EE29444F68 /* PlaylistRefreshLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E923767BAB36D5EF07671AF3 /* PlaylistRefreshLogicTests.swift */; };
@@ -80,6 +85,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		03021672CEDF7DFA07C66400 /* SoundCloudPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundCloudPlayer.swift; sourceTree = "<group>"; };
 		076C38BF58785AB29A881D36 /* SleevesApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleevesApp.swift; sourceTree = "<group>"; };
 		086B44049079FAEA087AF0B9 /* LedgeShelfPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgeShelfPlugin.swift; sourceTree = "<group>"; };
 		0944596EE621102CE8CDC718 /* ShelfPlugins.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfPlugins.swift; sourceTree = "<group>"; };
@@ -98,6 +104,7 @@
 		4C79D0C8B123222CEDDB7821 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		5193C8C7307E92CDEC7BEA4D /* ClotheslineShelfPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClotheslineShelfPlugin.swift; sourceTree = "<group>"; };
 		53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfSettings.swift; sourceTree = "<group>"; };
+		56A308EBEFEEE04AE326E099 /* SoundCloudAuthManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundCloudAuthManager.swift; sourceTree = "<group>"; };
 		56E61EA5C22EE1FB4538C277 /* AppIconImageProcessor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppIconImageProcessor.swift; sourceTree = "<group>"; };
 		5A68BF0B3EFB56E7A67F01AC /* EdgeWearPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EdgeWearPlugin.swift; sourceTree = "<group>"; };
 		5B4A8D1B1AA55BFE7F943B8C /* NowPlayingPillView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingPillView.swift; sourceTree = "<group>"; };
@@ -106,6 +113,7 @@
 		5D4914D625D7F67121B2CB66 /* Fraunces-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; path = "Fraunces-SemiBold.ttf"; sourceTree = "<group>"; };
 		688C4EDCC2F2E326CF16219C /* OnboardingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTests.swift; sourceTree = "<group>"; };
 		6AD8663D9E76266BD870B58D /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
+		6E796A0DD7A810751639FF9F /* SoundCloudWebMetadataFetcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundCloudWebMetadataFetcher.swift; sourceTree = "<group>"; };
 		746AFC0300C12CB0FE1CF9E9 /* WindowGlass.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WindowGlass.swift; sourceTree = "<group>"; };
 		74E8B7D55244864A35A382B1 /* PlaylistPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistPlayer.swift; sourceTree = "<group>"; };
 		7D61716AFDCBE9D7F67BCA23 /* SunFadePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SunFadePlugin.swift; sourceTree = "<group>"; };
@@ -125,11 +133,13 @@
 		B1A36145D49F625C035F8E32 /* SleevesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleevesTests.swift; sourceTree = "<group>"; };
 		B1EF8D833721573FDAD23516 /* ShelfLimits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfLimits.swift; sourceTree = "<group>"; };
 		B50AD9960C77F8436E947F99 /* ShelfShareView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfShareView.swift; sourceTree = "<group>"; };
+		B60DAF8B2BEEE063E3B652D9 /* SoundCloudCatalogClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundCloudCatalogClient.swift; sourceTree = "<group>"; };
 		B977B4E0818D38B502CB9DD8 /* ShelfManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfManager.swift; sourceTree = "<group>"; };
 		BB1376D0F93A4A2C496F3FE1 /* ShareDestination.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShareDestination.swift; sourceTree = "<group>"; };
 		BD0929845E7A34DFB12279D8 /* AmbientLightPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AmbientLightPlugin.swift; sourceTree = "<group>"; };
 		C3CD7827CF7BEC4D0337E54F /* WallPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WallPlugin.swift; sourceTree = "<group>"; };
 		C55C08BFCEF7D777250CF115 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		C8DD3ADEFE6FDC0325D70A7B /* SoundCloudTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundCloudTests.swift; sourceTree = "<group>"; };
 		C9263D02CD4E12DD2CD132CD /* SleeveGlossPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SleeveGlossPlugin.swift; sourceTree = "<group>"; };
 		C9EAADDE08E532A0604AC4A9 /* LeanDepthPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LeanDepthPlugin.swift; sourceTree = "<group>"; };
 		D7DF47058755AAAA1032D129 /* PegboardShelfPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PegboardShelfPlugin.swift; sourceTree = "<group>"; };
@@ -193,6 +203,10 @@
 				9DC6D43E127302A017ECFCC3 /* ShelfStore.swift */,
 				AD1244DE182653689F107D8C /* ShowcaseCatalog.swift */,
 				EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */,
+				56A308EBEFEEE04AE326E099 /* SoundCloudAuthManager.swift */,
+				B60DAF8B2BEEE063E3B652D9 /* SoundCloudCatalogClient.swift */,
+				03021672CEDF7DFA07C66400 /* SoundCloudPlayer.swift */,
+				6E796A0DD7A810751639FF9F /* SoundCloudWebMetadataFetcher.swift */,
 				8A325F4CB2533AF599532FA7 /* SpotifyCatalogClient.swift */,
 			);
 			path = Shared;
@@ -226,6 +240,7 @@
 				E923767BAB36D5EF07671AF3 /* PlaylistRefreshLogicTests.swift */,
 				5B857A8A62CE4A619D4C8382 /* ShareDestinationTests.swift */,
 				B1A36145D49F625C035F8E32 /* SleevesTests.swift */,
+				C8DD3ADEFE6FDC0325D70A7B /* SoundCloudTests.swift */,
 			);
 			path = SleevesTests;
 			sourceTree = "<group>";
@@ -400,6 +415,7 @@
 				51BCD3836ED37BFF31181DDD /* ShelfSettings.swift in Sources */,
 				0650668DA5DA907EE27648A6 /* ShowcaseCatalog.swift in Sources */,
 				E93F1FD460B4040AAA844D06 /* SleevesTests.swift in Sources */,
+				4957DE2F240F695ECFBDFA23 /* SoundCloudTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -451,6 +467,10 @@
 				6042B95FB6550EC9501498DC /* SleeveGlossPlugin.swift in Sources */,
 				909930919946830D144E91DF /* SleevesApp.swift in Sources */,
 				C4B88742C039AEAD682F2679 /* SocialShareServices.swift in Sources */,
+				30F953C25D60D049B6F1B2B2 /* SoundCloudAuthManager.swift in Sources */,
+				3D630683920E7712BE36028E /* SoundCloudCatalogClient.swift in Sources */,
+				AB4052C376B149DF0C5C941D /* SoundCloudPlayer.swift in Sources */,
+				BE47B100E53B2E7F345503A4 /* SoundCloudWebMetadataFetcher.swift in Sources */,
 				DDABF234814C3FDE69E7A83E /* SpotifyCatalogClient.swift in Sources */,
 				F77B8FB0261C233F5B13803D /* StoreShelfPlugin.swift in Sources */,
 				572915460A46C9CA9DEBA8B3 /* SunFadePlugin.swift in Sources */,
