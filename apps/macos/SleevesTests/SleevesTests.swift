@@ -10,6 +10,7 @@ import Foundation
 import ImageIO
 import MusicKit
 import Testing
+import simd
 
 /// MediaURLParser(Shared/MediaEntry.swift)の純ロジックテスト。
 /// MediaEntry.swift はこのターゲットに直接コンパイルされるため @testable 不要。
@@ -2776,5 +2777,381 @@ struct NowPlayingModelTests {
         // Returns nil when neither URL is HTTP(S)
         #expect(SoundCloudTrackWindowPolicy.externalBrowserURL(webViewURL: aboutBlank, fallbackURL: nil) == nil)
         #expect(SoundCloudTrackWindowPolicy.externalBrowserURL(webViewURL: nil, fallbackURL: aboutBlank) == nil)
+    }
+}
+
+/// PegboardNeonLogic (Shared/PegboardNeonLogic.swift) の単体テスト。
+struct PegboardNeonLogicTests {
+
+    private func makeTestImage(
+        width: Int = 24,
+        height: Int = 24,
+        pixel: (_ x: Int, _ y: Int) -> (r: UInt8, g: UInt8, b: UInt8, a: UInt8)
+    ) -> CGImage {
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
+        let bytesPerRow = width * 4
+        var bytes = [UInt8](repeating: 0, count: bytesPerRow * height)
+        for y in 0..<height {
+            for x in 0..<width {
+                let c = pixel(x, y)
+                let offset = y * bytesPerRow + x * 4
+                bytes[offset] = c.r
+                bytes[offset + 1] = c.g
+                bytes[offset + 2] = c.b
+                bytes[offset + 3] = c.a
+            }
+        }
+        let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
+        let ctx = CGContext(
+            data: &bytes,
+            width: width,
+            height: height,
+            bitsPerComponent: 8,
+            bytesPerRow: bytesPerRow,
+            space: colorSpace,
+            bitmapInfo: bitmapInfo
+        )!
+        return ctx.makeImage()!
+    }
+
+    private func hueDegrees(of linear: SIMD3<Float>) -> Double {
+        let srgb = ArtworkNeonPaletteExtractor.linearToSRGB(linear)
+        let (h, _, _) = ArtworkNeonPaletteExtractor.rgbToHSB(r: srgb.r, g: srgb.g, b: srgb.b)
+        return h * 360.0
+    }
+
+    private func circularDegreeDistance(_ a: Double, _ b: Double) -> Double {
+        let diff = abs(a - b).truncatingRemainder(dividingBy: 360.0)
+        return min(diff, 360.0 - diff)
+    }
+
+    // MARK: - 色抽出: 単色青＋微小ノイズ
+
+    @Test func singleBlueJacketWithNoiseStaysBlue() {
+        // 全体の約95%が青(RGB: 25, 100, 220)、右下わずかにマゼンタ/緑のノイズピクセル混入
+        let img = makeTestImage { x, y in
+            if x >= 21 && y >= 21 {
+                return (230, 20, 210, 255) // 9px (約1.5%) のマゼンタノイズ
+            }
+            if x >= 21 && y < 3 {
+                return (30, 220, 40, 255) // 9px (約1.5%) の緑ノイズ
+            }
+            return (25, 100, 220, 255)
+        }
+
+        let zones = ArtworkNeonPaletteExtractor.extractZones(from: img)
+        #expect(zones != nil)
+        guard let z = zones else { return }
+
+        for zone in [z.0, z.1, z.2] {
+            let deg = hueDegrees(of: zone)
+            // 青系 (185°〜255°) に収まり、マゼンタ(300°)や緑(120°)にならないこと
+            #expect(deg >= 185.0 && deg <= 255.0, "Expected blue hue, got \(deg)°")
+            #expect(zone.z > zone.x && zone.z > zone.y)
+        }
+    }
+
+    // MARK: - 色抽出: 茶・オレンジ単色
+
+    @Test func brownOrangeJacketStaysWarmWithoutGreen() {
+        // 落ち着いた茶〜オレンジ系ジャケット (RGB: 138, 76, 36; hue ≈ 24°)
+        let img = makeTestImage { _, _ in
+            (138, 76, 36, 255)
+        }
+
+        let zones = ArtworkNeonPaletteExtractor.extractZones(from: img)
+        #expect(zones != nil)
+        guard let z = zones else { return }
+
+        for zone in [z.0, z.1, z.2] {
+            let deg = hueDegrees(of: zone)
+            // 暖色系 (赤〜オレンジ〜アンバー: 0°〜55° または 345°〜360°) に収まり緑にならない
+            let isWarm = (deg >= 0.0 && deg <= 55.0) || deg >= 345.0
+            #expect(isWarm, "Expected warm red/orange/amber hue, got \(deg)°")
+            #expect(zone.x >= zone.y && zone.x > zone.z)
+        }
+    }
+
+    // MARK: - 色抽出: 白黒・グレースケール
+
+    @Test func grayscaleJacketReturnsNeutralPalette() {
+        // 白黒チェッカー＋ごくわずかな色ノイズ (2%未満)
+        let img = makeTestImage { x, y in
+            if x == 0 && y == 0 {
+                return (200, 80, 80, 255)
+            }
+            let v: UInt8 = ((x + y) % 2 == 0) ? 225 : 40
+            return (v, v, v, 255)
+        }
+
+        let zones = ArtworkNeonPaletteExtractor.extractZones(from: img)
+        #expect(zones != nil)
+        guard let z = zones else { return }
+
+        // fallbackZones(青紫)ではなくニュートラル(RGBバランスが近い白/シルバー系)
+        for zone in [z.0, z.1, z.2] {
+            let maxC = max(zone.x, max(zone.y, zone.z))
+            let minC = min(zone.x, min(zone.y, zone.z))
+            #expect(minC >= 0.75, "Expected neutral bright channels, got \(zone)")
+            #expect(maxC - minC <= 0.20, "Expected balanced RGB channels, got \(zone)")
+        }
+    }
+
+    // MARK: - 色抽出: 明確な2色・3色ジャケット
+
+    @Test func twoColorJacketExtractsBothHuesAndNaturalBridge() {
+        // 左半分: 赤 (0°), 右半分: 青 (240°) → 2色が抽出され、中点(300°マゼンタ)で自然につながる
+        let img = makeTestImage { x, _ in
+            x < 12 ? (230, 35, 35, 255) : (35, 50, 235, 255)
+        }
+
+        let zones = ArtworkNeonPaletteExtractor.extractZones(from: img)
+        #expect(zones != nil)
+        guard let z = zones else { return }
+
+        let hues = [hueDegrees(of: z.0), hueDegrees(of: z.1), hueDegrees(of: z.2)]
+        #expect(hues.contains { circularDegreeDistance($0, 0.0) <= 20.0 })
+        #expect(hues.contains { circularDegreeDistance($0, 240.0) <= 20.0 })
+        // 補色ではないため短い弧の中点(300°付近)が使われ、緑(120°)は出ない
+        #expect(!hues.contains { circularDegreeDistance($0, 120.0) <= 35.0 })
+    }
+
+    @Test func complementaryTwoColorJacketAvoidsUnrelatedMidpoint() {
+        // 補色関係: 赤 (0°) と シアン (180°) → 中点(90°黄緑)を捏造しないこと
+        let img = makeTestImage { x, _ in
+            x < 12 ? (235, 30, 30, 255) : (30, 235, 235, 255)
+        }
+
+        let zones = ArtworkNeonPaletteExtractor.extractZones(from: img)
+        #expect(zones != nil)
+        guard let z = zones else { return }
+
+        let hues = [hueDegrees(of: z.0), hueDegrees(of: z.1), hueDegrees(of: z.2)]
+        #expect(hues.contains { circularDegreeDistance($0, 0.0) <= 20.0 })
+        #expect(hues.contains { circularDegreeDistance($0, 180.0) <= 20.0 })
+        #expect(!hues.contains { circularDegreeDistance($0, 90.0) <= 30.0 })
+    }
+
+    @Test func threeColorJacketExtractsAllThreeHues() {
+        // 3分割: 赤(0°), 緑(120°), 青(240°)
+        let img = makeTestImage { x, _ in
+            if x < 8 { return (235, 30, 30, 255) }
+            if x < 16 { return (30, 225, 35, 255) }
+            return (30, 45, 235, 255)
+        }
+
+        let zones = ArtworkNeonPaletteExtractor.extractZones(from: img)
+        #expect(zones != nil)
+        guard let z = zones else { return }
+
+        let hues = [hueDegrees(of: z.0), hueDegrees(of: z.1), hueDegrees(of: z.2)]
+        #expect(hues.contains { circularDegreeDistance($0, 0.0) <= 20.0 })
+        #expect(hues.contains { circularDegreeDistance($0, 120.0) <= 20.0 })
+        #expect(hues.contains { circularDegreeDistance($0, 240.0) <= 20.0 })
+    }
+
+    @Test func lowSaturationPastelRetainsSoftness() {
+        // 淡いパステルピンク (RGB: 240, 185, 200; s ≈ 0.23) が極端な原色赤に押し上げられないこと
+        let img = makeTestImage { _, _ in
+            (240, 185, 200, 255)
+        }
+
+        let zones = ArtworkNeonPaletteExtractor.extractZones(from: img)
+        #expect(zones != nil)
+        guard let z = zones else { return }
+
+        let srgb = ArtworkNeonPaletteExtractor.linearToSRGB(z.1)
+        let (_, sat, _) = ArtworkNeonPaletteExtractor.rgbToHSB(r: srgb.r, g: srgb.g, b: srgb.b)
+        // 旧実装の 0.86 以上へ張り付かず、パステルらしい柔らかさを残す
+        #expect(sat < 0.70, "Expected soft pastel saturation, got \(sat)")
+    }
+
+    // MARK: - アートワーク解決優先度: プレイリスト vs アルバム
+
+    @Test func playlistPrioritizesTrackURLOverEntryLocal() {
+        let trackURL = URL(string: "https://is1-ssl.mzstatic.com/image/track-a.jpg")!
+        let playlistURL = URL(string: "https://is1-ssl.mzstatic.com/image/playlist-cover.jpg")!
+
+        let plan = PegboardArtworkResolver.resolve(
+            matchedEntryKind: .playlist,
+            entryID: "pl.12345",
+            trackArtworkURL: trackURL,
+            entryArtworkURL: playlistURL,
+            hasMatchedEntry: true
+        )
+
+        #expect(plan == .trackURLFirst(
+            trackURL: trackURL,
+            fallbackEntryKey: "entry:pl.12345",
+            fallbackURL: playlistURL
+        ))
+    }
+
+    @Test func playlistFallsBackToEntryOnlyWhenTrackURLMissing() {
+        let playlistURL = URL(string: "https://is1-ssl.mzstatic.com/image/playlist-cover.jpg")!
+
+        let plan = PegboardArtworkResolver.resolve(
+            matchedEntryKind: .playlist,
+            entryID: "pl.12345",
+            trackArtworkURL: nil,
+            entryArtworkURL: playlistURL,
+            hasMatchedEntry: true
+        )
+
+        #expect(plan == .entryFallback(
+            entryKey: "entry:pl.12345",
+            fallbackURL: playlistURL
+        ))
+    }
+
+    @Test func unmatchedTrackPrioritizesTrackURL() {
+        let trackURL = URL(string: "https://i.scdn.co/image/track-xyz")!
+
+        let plan = PegboardArtworkResolver.resolve(
+            matchedEntryKind: nil,
+            entryID: nil,
+            trackArtworkURL: trackURL,
+            entryArtworkURL: nil,
+            hasMatchedEntry: false
+        )
+
+        #expect(plan == .trackURLFirst(
+            trackURL: trackURL,
+            fallbackEntryKey: nil,
+            fallbackURL: nil
+        ))
+    }
+
+    @Test func albumPrioritizesEntryCacheAndLocalArtwork() {
+        let trackURL = URL(string: "https://is1-ssl.mzstatic.com/image/album-track.jpg")!
+        let albumURL = URL(string: "https://is1-ssl.mzstatic.com/image/album-cover.jpg")!
+
+        let plan = PegboardArtworkResolver.resolve(
+            matchedEntryKind: .album,
+            entryID: "1440842296",
+            trackArtworkURL: trackURL,
+            entryArtworkURL: albumURL,
+            hasMatchedEntry: true
+        )
+
+        #expect(plan == .albumFirst(
+            entryKey: "entry:1440842296",
+            trackURL: trackURL,
+            fallbackURL: albumURL
+        ))
+    }
+
+    @Test func nonHTTPTrackURLIsIgnoredAndFallsBack() {
+        let transientURL = URL(string: "musicKit://artwork/transient/abc")!
+        let playlistURL = URL(string: "https://is1-ssl.mzstatic.com/image/playlist-cover.jpg")!
+
+        let plan = PegboardArtworkResolver.resolve(
+            matchedEntryKind: .playlist,
+            entryID: "pl.12345",
+            trackArtworkURL: transientURL,
+            entryArtworkURL: playlistURL,
+            hasMatchedEntry: true
+        )
+
+        #expect(plan == .entryFallback(
+            entryKey: "entry:pl.12345",
+            fallbackURL: playlistURL
+        ))
+    }
+
+    // MARK: - 曲切り替えチラつき抑止ガード
+
+    @Test func pendingSeedGuardSuppressesStaleTrackUntilMatchExpiryOrStop() {
+        let t0 = Date(timeIntervalSince1970: 1_000)
+        var guardState = PegboardPendingSeedGuard()
+        guardState.arm(entryID: "new-entry", now: t0, ttl: 3.5)
+
+        // 期限内に旧曲通知が来たら抑止
+        #expect(
+            guardState.evaluate(observedEntryID: "old-entry", hasTrack: true, now: t0.addingTimeInterval(1.0))
+                == .suppressStale(pendingEntryID: "new-entry")
+        )
+        #expect(
+            guardState.evaluate(observedEntryID: nil, hasTrack: true, now: t0.addingTimeInterval(2.0))
+                == .suppressStale(pendingEntryID: "new-entry")
+        )
+
+        // 新曲(一致エントリ)が来たら解除して許可
+        #expect(
+            guardState.evaluate(observedEntryID: "new-entry", hasTrack: true, now: t0.addingTimeInterval(2.2))
+                == .allow
+        )
+        #expect(guardState.entryID == nil)
+
+        // 期限切れでも解除して許可
+        guardState.arm(entryID: "new-entry", now: t0, ttl: 3.5)
+        #expect(
+            guardState.evaluate(observedEntryID: "old-entry", hasTrack: true, now: t0.addingTimeInterval(3.5))
+                == .allow
+        )
+        #expect(guardState.entryID == nil)
+
+        // 停止(hasTrack == false)でも解除して許可
+        guardState.arm(entryID: "new-entry", now: t0, ttl: 3.5)
+        #expect(
+            guardState.evaluate(observedEntryID: nil, hasTrack: false, now: t0.addingTimeInterval(0.5))
+                == .allow
+        )
+        #expect(guardState.entryID == nil)
+
+        // clearIfMatching は一致する entryID のみ解除する
+        guardState.arm(entryID: "new-entry", now: t0, ttl: 3.5)
+        let clearedOther = guardState.clearIfMatching(entryID: "other-entry")
+        #expect(!clearedOther)
+        #expect(guardState.entryID == "new-entry")
+        let clearedMatching = guardState.clearIfMatching(entryID: "new-entry")
+        #expect(clearedMatching)
+        #expect(guardState.entryID == nil)
+    }
+
+    @Test func inAppArtworkURLIsOnlyUsedForAppleMusicInAppSource() {
+        let inAppURL = URL(string: "https://is1-ssl.mzstatic.com/image/in-app.jpg")!
+        let trackURL = URL(string: "https://i.scdn.co/image/spotify-track.jpg")!
+
+        // .appleMusicInApp で trackArtworkURL が nil なら inAppArtworkURL を採用
+        #expect(
+            PegboardArtworkResolver.resolveTrackArtworkURL(
+                source: .appleMusicInApp,
+                trackArtworkURL: nil,
+                inAppArtworkURL: inAppURL
+            ) == inAppURL
+        )
+
+        // 外部 Music.app / Spotify / SoundCloud では停止中 inAppArtworkURL を混入させない
+        #expect(
+            PegboardArtworkResolver.resolveTrackArtworkURL(
+                source: .musicApp,
+                trackArtworkURL: nil,
+                inAppArtworkURL: inAppURL
+            ) == nil
+        )
+        #expect(
+            PegboardArtworkResolver.resolveTrackArtworkURL(
+                source: .spotify,
+                trackArtworkURL: nil,
+                inAppArtworkURL: inAppURL
+            ) == nil
+        )
+        #expect(
+            PegboardArtworkResolver.resolveTrackArtworkURL(
+                source: .soundcloud,
+                trackArtworkURL: nil,
+                inAppArtworkURL: inAppURL
+            ) == nil
+        )
+
+        // trackArtworkURL がある場合はそちらが優先される
+        #expect(
+            PegboardArtworkResolver.resolveTrackArtworkURL(
+                source: .spotify,
+                trackArtworkURL: trackURL,
+                inAppArtworkURL: inAppURL
+            ) == trackURL
+        )
     }
 }
