@@ -30,6 +30,7 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
     @Published private(set) var currentTrackTitle: String?
     @Published private(set) var currentTrackArtist: String?
     @Published private(set) var currentTrackArtworkURL: URL?
+    @Published private(set) var currentTrackURL: URL?
 
     private var hostWindow: NSWindow?
     private var webView: WKWebView?
@@ -98,6 +99,7 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
         currentTrackTitle = entry.title
         currentTrackArtist = entry.artist.isEmpty ? nil : entry.artist
         currentTrackArtworkURL = URL(string: entry.artworkURL)
+        currentTrackURL = URL(string: targetURL)
 
         if activeBackend != desiredBackend {
             Self.logger.notice(
@@ -311,6 +313,7 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
         if currentTrackTitle != nil { currentTrackTitle = nil }
         if currentTrackArtist != nil { currentTrackArtist = nil }
         if currentTrackArtworkURL != nil { currentTrackArtworkURL = nil }
+        if currentTrackURL != nil { currentTrackURL = nil }
     }
 
     private func loadAndPlayInWidget(url: String) {
@@ -569,6 +572,7 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
           var lastTitle = '';
           var lastArtist = '';
           var lastArtwork = '';
+          var lastTrackURL = '';
 
           function findPlaybackBadgeArtwork() {
             var nodes = document.querySelectorAll('.playbackSoundBadge .image__full, .playbackSoundBadge .sc-artwork');
@@ -601,16 +605,19 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
               var title = titleEl ? (titleEl.getAttribute('title') || titleEl.innerText || '').trim() : '';
               var artist = artistEl ? (artistEl.innerText || '').trim() : '';
               var artwork = findPlaybackBadgeArtwork();
+              var trackURL = (titleEl && titleEl.href) ? String(titleEl.href).trim() : '';
 
-              if (title && (title !== lastTitle || artist !== lastArtist || artwork !== lastArtwork)) {
+              if (title && (title !== lastTitle || artist !== lastArtist || artwork !== lastArtwork || trackURL !== lastTrackURL)) {
                 lastTitle = title;
                 lastArtist = artist;
                 lastArtwork = artwork;
+                lastTrackURL = trackURL;
                 post({
                   type: 'sound',
                   title: title,
                   artist: artist,
-                  artworkURL: artwork
+                  artworkURL: artwork,
+                  trackURL: trackURL
                 });
               }
             } catch (e) {}
@@ -673,11 +680,13 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
                     var title = sound.title || '';
                     var artist = (sound.user && sound.user.username) ? sound.user.username : '';
                     var artwork = sound.artwork_url || (sound.user && sound.user.avatar_url) || '';
+                    var trackURL = sound.permalink_url || '';
                     post({
                       type: 'sound',
                       title: title,
                       artist: artist,
-                      artworkURL: artwork
+                      artworkURL: artwork,
+                      trackURL: trackURL
                     });
                   });
                 } catch (e) {
@@ -819,7 +828,19 @@ extension SoundCloudPlayer: WKScriptMessageHandler {
                 return value.isEmpty ? nil : value
             }
 
-            Self.logger.notice("player[\(backendLabel, privacy: .public)] event: SOUND title='\(title ?? "", privacy: .public)' artist='\(artist ?? "", privacy: .public)' artwork='\(resolvedArtwork ?? "", privacy: .public)'")
+            let rawTrackURL = (body["trackURL"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let parsedTrackURL: URL?
+            if let rawTrackURL,
+               !rawTrackURL.isEmpty,
+               let url = URL(string: rawTrackURL),
+               let scheme = url.scheme?.lowercased(),
+               scheme == "http" || scheme == "https" {
+                parsedTrackURL = url
+            } else {
+                parsedTrackURL = nil
+            }
+
+            Self.logger.notice("player[\(backendLabel, privacy: .public)] event: SOUND title='\(title ?? "", privacy: .public)' artist='\(artist ?? "", privacy: .public)' artwork='\(resolvedArtwork ?? "", privacy: .public)' trackURL='\(parsedTrackURL?.absoluteString ?? "", privacy: .public)'")
             if let title, !title.isEmpty, currentTrackTitle != title {
                 currentTrackTitle = title
             }
@@ -828,6 +849,9 @@ extension SoundCloudPlayer: WKScriptMessageHandler {
             }
             if let resolvedArtwork, let parsedURL = URL(string: resolvedArtwork), currentTrackArtworkURL != parsedURL {
                 currentTrackArtworkURL = parsedURL
+            }
+            if let parsedTrackURL, currentTrackURL != parsedTrackURL {
+                currentTrackURL = parsedTrackURL
             }
         case "debug":
             let debugMsg = (body["message"] as? String) ?? ""
