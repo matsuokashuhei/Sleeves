@@ -31,6 +31,25 @@ struct NowPlayingTrack: Equatable, Sendable {
     let title: String
     let subtitle: String?
     let artworkURL: URL?
+    let trackURL: URL?
+
+    init(
+        source: NowPlayingSource,
+        entryID: String?,
+        albumTitle: String?,
+        title: String,
+        subtitle: String?,
+        artworkURL: URL?,
+        trackURL: URL? = nil
+    ) {
+        self.source = source
+        self.entryID = entryID
+        self.albumTitle = albumTitle
+        self.title = title
+        self.subtitle = subtitle
+        self.artworkURL = artworkURL
+        self.trackURL = trackURL
+    }
 
     /// Builds a track model with trimmed title/subtitle and fallback values.
     static func make(
@@ -40,7 +59,8 @@ struct NowPlayingTrack: Equatable, Sendable {
         title: String?,
         subtitle: String?,
         fallbackArtist: String? = nil,
-        artworkURL: URL?
+        artworkURL: URL?,
+        trackURL: URL? = nil
     ) -> NowPlayingTrack? {
         let normalizedAlbum = normalizedNonEmpty(albumTitle)
         guard let resolvedTitle = normalizedNonEmpty(title) ?? normalizedAlbum else {
@@ -53,7 +73,8 @@ struct NowPlayingTrack: Equatable, Sendable {
             albumTitle: normalizedAlbum,
             title: resolvedTitle,
             subtitle: resolvedSubtitle,
-            artworkURL: artworkURL
+            artworkURL: artworkURL,
+            trackURL: trackURL
         )
     }
 
@@ -178,11 +199,28 @@ struct ExternalNowPlayingInfo: Equatable, Sendable {
     let trackTitle: String?
     let artist: String?
     let artworkURL: URL?
+    let trackURI: String?
+
+    init(
+        state: ExternalPlayerState,
+        album: String?,
+        trackTitle: String?,
+        artist: String?,
+        artworkURL: URL?,
+        trackURI: String? = nil
+    ) {
+        self.state = state
+        self.album = album
+        self.trackTitle = trackTitle
+        self.artist = artist
+        self.artworkURL = artworkURL
+        self.trackURI = trackURI
+    }
 
     var isPlaying: Bool { state == .playing }
 
     /// Parses delimited AppleScript output:
-    /// `<state><sep><album>[<sep><trackTitle>[<sep><artist>[<sep><artworkURL>]]]`
+    /// `<state><sep><album>[<sep><trackTitle>[<sep><artist>[<sep><artworkURL>[<sep><trackURI>]]]]`
     static func parse(
         delimitedOutput: String,
         separator: String = ExternalNowPlayingInfo.unitSeparator
@@ -211,14 +249,202 @@ struct ExternalNowPlayingInfo: Equatable, Sendable {
         } else {
             artworkURL = nil
         }
+        let trackURI = parts.count >= 6 ? NowPlayingTrack.normalizedNonEmpty(parts[5]) : nil
 
         return ExternalNowPlayingInfo(
             state: state,
             album: album,
             trackTitle: trackTitle,
             artist: artist,
-            artworkURL: artworkURL
+            artworkURL: artworkURL,
+            trackURI: trackURI
         )
+    }
+}
+
+/// Primary deep-link / web URL and optional fallback URL for opening the
+/// shelf's registered album, playlist, or track entry in its source service.
+struct TrackOpenTargets: Equatable, Sendable {
+    let primary: URL
+    let fallback: URL?
+}
+
+/// Pure resolver that maps a `NowPlayingTrack`'s playback source and its
+/// matched shelf `MediaEntry` into openable URLs for the registered album,
+/// playlist, or track page in Apple Music, Spotify, and SoundCloud.
+enum NowPlayingTrackOpenResolver {
+    static func resolve(track: NowPlayingTrack, matchedEntry: MediaEntry) -> TrackOpenTargets? {
+        switch track.source {
+        case .appleMusicInApp, .musicApp:
+            return resolveAppleMusic(matchedEntry: matchedEntry)
+        case .spotify:
+            return resolveSpotify(matchedEntry: matchedEntry)
+        case .soundcloud:
+            return resolveSoundCloud(matchedEntry: matchedEntry)
+        }
+    }
+
+    private static func resolveAppleMusic(matchedEntry: MediaEntry) -> TrackOpenTargets? {
+        guard let candidateURL = validAppleMusicCandidate(urlFromString(matchedEntry.url)) else {
+            return nil
+        }
+
+        let scheme = candidateURL.scheme?.lowercased()
+        if scheme == "music" {
+            return TrackOpenTargets(primary: candidateURL, fallback: nil)
+        }
+        if (scheme == "http" || scheme == "https"),
+           let host = candidateURL.host?.lowercased(),
+           host == "music.apple.com" || host.hasSuffix(".music.apple.com"),
+           var components = URLComponents(url: candidateURL, resolvingAgainstBaseURL: false) {
+            components.scheme = "music"
+            if let deepLink = components.url {
+                return TrackOpenTargets(primary: deepLink, fallback: candidateURL)
+            }
+        }
+        return TrackOpenTargets(primary: candidateURL, fallback: nil)
+    }
+
+    private static func resolveSpotify(matchedEntry: MediaEntry) -> TrackOpenTargets? {
+        let trimmedID = matchedEntry.id.trimmingCharacters(in: .whitespacesAndNewlines)
+        let kind = matchedEntry.kind.rawValue
+        let entryDeepLink = trimmedID.isEmpty ? nil : URL(string: "spotify:\(kind):\(trimmedID)")
+        let entryWebURL: URL? = validHTTPURL(urlFromString(matchedEntry.url))
+            ?? (trimmedID.isEmpty ? nil : URL(string: "https://open.spotify.com/\(kind)/\(trimmedID)"))
+
+        if let entryDeepLink {
+            return TrackOpenTargets(primary: entryDeepLink, fallback: entryWebURL)
+        }
+        if let entryWebURL {
+            return TrackOpenTargets(primary: entryWebURL, fallback: nil)
+        }
+        return nil
+    }
+
+    private static func resolveSoundCloud(matchedEntry: MediaEntry) -> TrackOpenTargets? {
+        if let entryURL = validHTTPURL(urlFromString(matchedEntry.url)) {
+            return TrackOpenTargets(primary: sanitizeSoundCloudURL(entryURL), fallback: nil)
+        }
+        if let canonical = SoundCloudPageParser.canonicalURL(fromID: matchedEntry.id),
+           let canonicalURL = validHTTPURL(urlFromString(canonical)) {
+            return TrackOpenTargets(primary: sanitizeSoundCloudURL(canonicalURL), fallback: nil)
+        }
+        return nil
+    }
+
+    /// Strips playback-context, autoplay, and tracking query parameters as well
+    /// as fragments from SoundCloud URLs (`soundcloud.com` and subdomains),
+    /// preserving only `secret_token` for private entries.
+    static func sanitizeSoundCloudURL(_ url: URL) -> URL {
+        guard let host = url.host?.lowercased(),
+              host == "soundcloud.com" || host.hasSuffix(".soundcloud.com"),
+              var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+            return url
+        }
+        if let queryItems = components.queryItems {
+            let preserved = queryItems.filter { item in
+                item.name == "secret_token" && !(item.value?.isEmpty ?? true)
+            }
+            components.queryItems = preserved.isEmpty ? nil : preserved
+        }
+        components.fragment = nil
+        return components.url ?? url
+    }
+
+    private static func urlFromString(_ raw: String) -> URL? {
+        guard let trimmed = NowPlayingTrack.normalizedNonEmpty(raw) else { return nil }
+        return URL(string: trimmed)
+    }
+
+    private static func validHTTPURL(_ url: URL?) -> URL? {
+        guard let url,
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" else {
+            return nil
+        }
+        return url
+    }
+
+    private static func validAppleMusicCandidate(_ url: URL?) -> URL? {
+        guard let url,
+              let scheme = url.scheme?.lowercased(),
+              scheme == "http" || scheme == "https" || scheme == "music" else {
+            return nil
+        }
+        return url
+    }
+}
+
+/// Pure formatting and popup-routing policy for `SoundCloudTrackWindow`.
+/// Shared between the app target and `SleevesTests`.
+enum SoundCloudTrackWindowPolicy {
+    /// Formats the window title for a SoundCloud track viewer window.
+    /// Returns `"\(trimmedTitle) — SoundCloud"` when non-empty, or `"SoundCloud"` otherwise.
+    static func windowTitle(for title: String?) -> String {
+        guard let trimmed = NowPlayingTrack.normalizedNonEmpty(title) else {
+            return "SoundCloud"
+        }
+        return "\(trimmed) — SoundCloud"
+    }
+
+    /// Returns `true` when a `createWebViewWith` request should open a popup window
+    /// (e.g., OAuth / JS `window.open` popups) rather than navigating in the main viewer.
+    static func shouldOpenInPopup(url: URL?, hasExplicitWindowSize: Bool) -> Bool {
+        if hasExplicitWindowSize {
+            return true
+        }
+        guard let url else {
+            return true
+        }
+        let scheme = url.scheme?.lowercased() ?? ""
+        if scheme == "about" {
+            return true
+        }
+        guard let host = url.host?.lowercased() else {
+            return true
+        }
+        let oauthExactHosts: Set<String> = [
+            "accounts.google.com",
+            "appleid.apple.com",
+            "secure.soundcloud.com",
+            "facebook.com",
+            "twitter.com",
+            "x.com",
+        ]
+        if oauthExactHosts.contains(host)
+            || host.hasSuffix(".facebook.com")
+            || host.hasSuffix(".twitter.com")
+            || host.hasSuffix(".x.com")
+            || host.hasPrefix("login.")
+            || host.hasPrefix("auth.")
+            || host.hasPrefix("oauth.")
+            || host.hasPrefix("accounts.") {
+            return true
+        }
+        if host == "soundcloud.com" || host.hasSuffix(".soundcloud.com") {
+            let path = url.path.lowercased()
+            if path.hasPrefix("/signin") || path.hasPrefix("/connect") || path.hasPrefix("/oauth") {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Resolves the URL to open in an external browser: prefers `webViewURL` only
+    /// when its scheme is `http` or `https`, otherwise falls back to `fallbackURL`.
+    static func externalBrowserURL(webViewURL: URL?, fallbackURL: URL?) -> URL? {
+        if let webViewURL, isHTTPOrHTTPS(webViewURL) {
+            return webViewURL
+        }
+        if let fallbackURL, isHTTPOrHTTPS(fallbackURL) {
+            return fallbackURL
+        }
+        return nil
+    }
+
+    private static func isHTTPOrHTTPS(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        return scheme == "http" || scheme == "https"
     }
 }
 

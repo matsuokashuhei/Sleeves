@@ -8314,6 +8314,36 @@
         }
       }
     },
+    "Open in Apple Music": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Apple Musicで開く"
+          }
+        }
+      }
+    },
+    "Open in Browser": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ブラウザで開く"
+          }
+        }
+      }
+    },
+    "Open in Spotify": {
+      "localizations": {
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spotifyで開く"
+          }
+        }
+      }
+    },
     "Open on SoundCloud": {
       "localizations": {
         "ja": {

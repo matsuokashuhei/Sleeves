@@ -58,6 +58,10 @@ struct NowPlayingPillOverlay: View {
                     onNext: {
                         Self.logger.notice("now playing pill clicked: next source=\(context.track.source.rawValue, privacy: .public)")
                         monitor.skipNowPlayingNext()
+                    },
+                    onOpenTrack: { target in
+                        Self.logger.notice("now playing pill clicked: openTrack target=\(target.rawValue, privacy: .public) source=\(context.track.source.rawValue, privacy: .public) title='\(context.track.title, privacy: .public)'")
+                        monitor.openNowPlayingTrack(matchedEntry: context.matchedEntry)
                     }
                 )
                 .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -73,6 +77,11 @@ struct NowPlayingPillOverlay: View {
     }
 }
 
+private enum OpenTrackTarget: String {
+    case title
+    case artwork
+}
+
 private struct NowPlayingPillContent: View {
     private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "UI")
 
@@ -83,8 +92,22 @@ private struct NowPlayingPillContent: View {
     let onPrevious: () -> Void
     let onTogglePlayPause: () -> Void
     let onNext: () -> Void
+    let onOpenTrack: (OpenTrackTarget) -> Void
 
     @State private var fallbackArtwork: NSImage?
+    @State private var isTitleHovered = false
+    @State private var isArtworkHovered = false
+
+    private var openTrackHelpText: LocalizedStringKey {
+        switch track.source {
+        case .appleMusicInApp, .musicApp:
+            return "Open in Apple Music"
+        case .spotify:
+            return "Open in Spotify"
+        case .soundcloud:
+            return "Open on SoundCloud"
+        }
+    }
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -112,15 +135,40 @@ private struct NowPlayingPillContent: View {
             transportControls
 
             HStack(spacing: 10) {
-                artworkView
-                    .fixedSize()
+                Button(action: { onOpenTrack(.artwork) }) {
+                    artworkView
+                        .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .focusable(false)
+                .fixedSize()
+                .onHover { hovering in
+                    isArtworkHovered = hovering
+                }
+                .onDisappear {
+                    isArtworkHovered = false
+                }
+                .help(Text(openTrackHelpText))
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(track.title)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
+                    Button(action: { onOpenTrack(.title) }) {
+                        Text(track.title)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .underline(isTitleHovered)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .focusable(false)
+                    .onHover { hovering in
+                        isTitleHovered = hovering
+                    }
+                    .onDisappear {
+                        isTitleHovered = false
+                    }
+                    .help(Text(openTrackHelpText))
                     if let subtitle = track.subtitle {
                         Text(subtitle)
                             .font(.system(size: 11, weight: .regular))
@@ -197,7 +245,11 @@ private struct NowPlayingPillContent: View {
         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .strokeBorder(.white.opacity(0.2), lineWidth: 0.5)
+                .fill(.white.opacity(isArtworkHovered ? 0.14 : 0))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(.white.opacity(isArtworkHovered ? 0.45 : 0.2), lineWidth: 0.5)
         )
     }
 

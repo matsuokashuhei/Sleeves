@@ -333,13 +333,25 @@ final class PlaybackMonitor: ObservableObject {
             matchingActiveID = nil
         }
 
+        let trackURL: URL?
+        if let rawURI = info.trackURI,
+           !rawURI.lowercased().hasPrefix(SpotifyPlaybackScript.adTrackIDPrefix),
+           let parsedURL = URL(string: rawURI),
+           let scheme = parsedURL.scheme,
+           !scheme.isEmpty {
+            trackURL = parsedURL
+        } else {
+            trackURL = nil
+        }
+
         guard let track = NowPlayingTrack.make(
             source: .spotify,
             entryID: matchingActiveID,
             albumTitle: info.album,
             title: info.trackTitle ?? info.album,
             subtitle: info.artist,
-            artworkURL: info.artworkURL
+            artworkURL: info.artworkURL,
+            trackURL: trackURL
         ) else {
             return .inactive
         }
@@ -394,10 +406,20 @@ final class PlaybackMonitor: ObservableObject {
         let track: NowPlayingTrack?
         if let currentEntry {
             let songArtistName: String?
-            if case .song(let song) = currentEntry.item {
+            let itemTrackURL: URL?
+            switch currentEntry.item {
+            case .song(let song):
                 songArtistName = song.artistName
-            } else {
+                itemTrackURL = song.url
+            case .musicVideo(let video):
+                songArtistName = video.artistName
+                itemTrackURL = video.url
+            case nil:
                 songArtistName = nil
+                itemTrackURL = nil
+            @unknown default:
+                songArtistName = nil
+                itemTrackURL = nil
             }
             let rawArtworkURL = currentEntry.artwork?.url(width: 120, height: 120)
             let fetchableArtworkURL: URL? = if let rawArtworkURL,
@@ -413,7 +435,8 @@ final class PlaybackMonitor: ObservableObject {
                 title: currentEntry.title,
                 subtitle: currentEntry.subtitle,
                 fallbackArtist: songArtistName,
-                artworkURL: fetchableArtworkURL
+                artworkURL: fetchableArtworkURL,
+                trackURL: itemTrackURL
             )
         } else {
             track = nil
@@ -467,7 +490,8 @@ final class PlaybackMonitor: ObservableObject {
             title: player.currentTrackTitle ?? fallbackTitle,
             subtitle: player.currentTrackArtist,
             fallbackArtist: fallbackArtist,
-            artworkURL: player.currentTrackArtworkURL ?? fallbackArtworkURL
+            artworkURL: player.currentTrackArtworkURL ?? fallbackArtworkURL,
+            trackURL: player.currentTrackURL
         ) {
             if player.isPlaying {
                 soundcloudState = .playing(track)
@@ -492,6 +516,43 @@ final class PlaybackMonitor: ObservableObject {
         )
         if nowPlayingState != resolved {
             nowPlayingState = resolved
+        }
+    }
+
+    func openNowPlayingTrack(matchedEntry: MediaEntry) {
+        guard let track = nowPlayingState.track else {
+            Self.logger.notice("openNowPlayingTrack ignored (inactive) entryID=\(matchedEntry.id, privacy: .public)")
+            return
+        }
+        Self.logger.notice(
+            "openNowPlayingTrack start source=\(track.source.rawValue, privacy: .public) title='\(track.title, privacy: .public)' entryKind=\(matchedEntry.kind.rawValue, privacy: .public) entryTitle='\(matchedEntry.title, privacy: .public)' entryID=\(matchedEntry.id, privacy: .public) entryURL=\(matchedEntry.url, privacy: .public)"
+        )
+        guard let targets = NowPlayingTrackOpenResolver.resolve(track: track, matchedEntry: matchedEntry) else {
+            Self.logger.error(
+                "openNowPlayingTrack failed: could not resolve URL source=\(track.source.rawValue, privacy: .public) entryKind=\(matchedEntry.kind.rawValue, privacy: .public) entryTitle='\(matchedEntry.title, privacy: .public)' entryID=\(matchedEntry.id, privacy: .public) entryURL=\(matchedEntry.url, privacy: .public)"
+            )
+            return
+        }
+        if track.source == .soundcloud {
+            SoundCloudTrackWindow.shared.open(url: targets.primary, title: matchedEntry.title)
+            Self.logger.notice(
+                "openNowPlayingTrack opened in-app SoundCloud viewer entryTitle='\(matchedEntry.title, privacy: .public)' url=\(targets.primary.absoluteString, privacy: .public)"
+            )
+            return
+        }
+        if NSWorkspace.shared.open(targets.primary) {
+            Self.logger.notice("openNowPlayingTrack opened primary url=\(targets.primary.absoluteString, privacy: .public)")
+            return
+        }
+        Self.logger.error("openNowPlayingTrack primary open failed url=\(targets.primary.absoluteString, privacy: .public)")
+        guard let fallback = targets.fallback else {
+            Self.logger.error("openNowPlayingTrack failed: no fallback URL available")
+            return
+        }
+        if NSWorkspace.shared.open(fallback) {
+            Self.logger.notice("openNowPlayingTrack opened fallback url=\(fallback.absoluteString, privacy: .public)")
+        } else {
+            Self.logger.error("openNowPlayingTrack fallback open failed url=\(fallback.absoluteString, privacy: .public)")
         }
     }
 

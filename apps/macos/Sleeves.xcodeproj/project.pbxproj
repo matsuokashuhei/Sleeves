@@ -46,6 +46,7 @@
 		6E4A486DA84736CF585B9B32 /* ShareWatermarkLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D743F9CF27C549CC0B41593 /* ShareWatermarkLayout.swift */; };
 		6FBE45B914FD317B904F745B /* ShelfSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53D7F5C7FECC6433C4D1C51B /* ShelfSettings.swift */; };
 		7046840424037D2F44921BCC /* PlaylistRefreshLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F1B97096990557D84C9860E /* PlaylistRefreshLogic.swift */; };
+		72CFBC47A7566EC9875040CD /* SoundCloudTrackWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = E84A93A52761E4D0F761BF56 /* SoundCloudTrackWindow.swift */; };
 		749DACE5D49DB33ED66025CF /* ShelfView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89450E30E25685549753D22E /* ShelfView.swift */; };
 		7D92F661ADBDAF268398EAC9 /* AppIconManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E90202CD008FCAD8D992A07 /* AppIconManager.swift */; };
 		7DB608426D3FBA1F6F38433A /* PegboardMetalRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = DB8CE511EE4BBEC9CA1F7577 /* PegboardMetalRenderer.swift */; };
@@ -146,6 +147,7 @@
 		D7F591F2DF4944E824A02E8D /* ModularRackPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModularRackPlugin.swift; sourceTree = "<group>"; };
 		DB8CE511EE4BBEC9CA1F7577 /* PegboardMetalRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PegboardMetalRenderer.swift; sourceTree = "<group>"; };
 		E046FD682D441B27CEA64253 /* DeleteConfirmationDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeleteConfirmationDialog.swift; sourceTree = "<group>"; };
+		E84A93A52761E4D0F761BF56 /* SoundCloudTrackWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SoundCloudTrackWindow.swift; sourceTree = "<group>"; };
 		E923767BAB36D5EF07671AF3 /* PlaylistRefreshLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistRefreshLogicTests.swift; sourceTree = "<group>"; };
 		EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShowcaseMode.swift; sourceTree = "<group>"; };
 		F1D81667AB1EF8C123108046 /* InAppPlaybackModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InAppPlaybackModel.swift; sourceTree = "<group>"; };
@@ -282,6 +284,7 @@
 				89450E30E25685549753D22E /* ShelfView.swift */,
 				076C38BF58785AB29A881D36 /* SleevesApp.swift */,
 				AEED9E0059C2F2F2C6310524 /* SocialShareServices.swift */,
+				E84A93A52761E4D0F761BF56 /* SoundCloudTrackWindow.swift */,
 				746AFC0300C12CB0FE1CF9E9 /* WindowGlass.swift */,
 				24029344671DF9AA9E1A2FBB /* Fonts */,
 				6FAAABE105DCD2053A3EFF04 /* Plugins */,
@@ -470,6 +473,7 @@
 				30F953C25D60D049B6F1B2B2 /* SoundCloudAuthManager.swift in Sources */,
 				3D630683920E7712BE36028E /* SoundCloudCatalogClient.swift in Sources */,
 				AB4052C376B149DF0C5C941D /* SoundCloudPlayer.swift in Sources */,
+				72CFBC47A7566EC9875040CD /* SoundCloudTrackWindow.swift in Sources */,
 				BE47B100E53B2E7F345503A4 /* SoundCloudWebMetadataFetcher.swift in Sources */,
 				DDABF234814C3FDE69E7A83E /* SpotifyCatalogClient.swift in Sources */,
 				F77B8FB0261C233F5B13803D /* StoreShelfPlugin.swift in Sources */,

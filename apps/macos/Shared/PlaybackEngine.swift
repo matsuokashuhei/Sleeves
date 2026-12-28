@@ -417,6 +417,7 @@ enum PlaybackEngine {
                 set t to ""
                 set ar to ""
                 set u to ""
+                set tid to ""
                 try
                     set v to album of current track
                     if v is not missing value then set a to v as text
@@ -433,10 +434,14 @@ enum PlaybackEngine {
                     set v to artwork url of current track
                     if v is not missing value then set u to v as text
                 end try
-                return s & sep & a & sep & t & sep & ar & sep & u
+                try
+                    set v to id of current track
+                    if v is not missing value then set tid to v as text
+                end try
+                return s & sep & a & sep & t & sep & ar & sep & u & sep & tid
             end tell
         else
-            return "stopped" & sep & sep & sep & sep
+            return "stopped" & sep & sep & sep & sep & sep
         end if
         """
         guard let out = try? await runAppleScript(

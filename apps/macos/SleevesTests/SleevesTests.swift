@@ -1824,6 +1824,385 @@ struct NowPlayingModelTests {
         #expect(missingArt?.artworkURL == nil)
     }
 
+    @Test func parseSpotifySixFieldOutputWithTrackURIAndBackwardCompatibility() {
+        let sep = ExternalNowPlayingInfo.unitSeparator
+        let artURLString = "https://i.scdn.co/image/ab67616d0000b2731234"
+        let trackURI = "spotify:track:4cOdK2wGLETKBW3PvgPWqT"
+
+        let sixFields = ExternalNowPlayingInfo.parse(
+            delimitedOutput: "playing\(sep)Album\(sep)Track\(sep)Artist\(sep)\(artURLString)\(sep)\(trackURI)\n"
+        )
+        #expect(sixFields == ExternalNowPlayingInfo(
+            state: .playing,
+            album: "Album",
+            trackTitle: "Track",
+            artist: "Artist",
+            artworkURL: URL(string: artURLString),
+            trackURI: trackURI
+        ))
+
+        let stoppedSixFields = ExternalNowPlayingInfo.parse(
+            delimitedOutput: "stopped\(sep)\(sep)\(sep)\(sep)\(sep)"
+        )
+        #expect(stoppedSixFields == ExternalNowPlayingInfo(
+            state: .stopped,
+            album: nil,
+            trackTitle: nil,
+            artist: nil,
+            artworkURL: nil,
+            trackURI: nil
+        ))
+
+        // Backward compatibility with 2..5 fields
+        let twoFields = ExternalNowPlayingInfo.parse(delimitedOutput: "playing\(sep)AlbumOnly")
+        #expect(twoFields == ExternalNowPlayingInfo(
+            state: .playing,
+            album: "AlbumOnly",
+            trackTitle: nil,
+            artist: nil,
+            artworkURL: nil,
+            trackURI: nil
+        ))
+
+        let threeFields = ExternalNowPlayingInfo.parse(delimitedOutput: "paused\(sep)Album\(sep)Song")
+        #expect(threeFields == ExternalNowPlayingInfo(
+            state: .paused,
+            album: "Album",
+            trackTitle: "Song",
+            artist: nil,
+            artworkURL: nil,
+            trackURI: nil
+        ))
+    }
+
+    // MARK: - NowPlayingTrackOpenResolver
+
+    @Test func resolveOpenTargetsForAppleMusic() {
+        let albumEntry = MediaEntry(
+            kind: .album,
+            provider: .appleMusic,
+            id: "1440842296",
+            title: "Brown Sugar",
+            artist: "D'Angelo",
+            country: "jp",
+            url: "https://music.apple.com/jp/album/brown-sugar/1440842296",
+            artworkURL: "",
+            addedAt: .distantPast,
+            slotIndex: 0
+        )
+
+        // Ignores track.trackURL and resolves matchedEntry.url (album) -> music:// primary + https:// fallback
+        let songTrack = NowPlayingTrack(
+            source: .appleMusicInApp,
+            entryID: albumEntry.id,
+            albumTitle: albumEntry.title,
+            title: "Lady",
+            subtitle: "D'Angelo",
+            artworkURL: nil,
+            trackURL: URL(string: "https://music.apple.com/jp/album/lady/1440842296?i=1440842304")
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: songTrack, matchedEntry: albumEntry) == TrackOpenTargets(
+            primary: URL(string: "music://music.apple.com/jp/album/brown-sugar/1440842296")!,
+            fallback: URL(string: "https://music.apple.com/jp/album/brown-sugar/1440842296")
+        ))
+
+        // Playlist entry -> opens playlist URL even when track.trackURL points to a single song
+        let playlistEntry = MediaEntry(
+            kind: .playlist,
+            provider: .appleMusic,
+            id: "pl.38eb70f47b834187a21cf4e8e5833f35",
+            title: "Lo-Fi Japan",
+            artist: "Apple Music",
+            country: "jp",
+            url: "https://music.apple.com/jp/playlist/lo-fi-japan/pl.38eb70f47b834187a21cf4e8e5833f35",
+            artworkURL: "",
+            addedAt: .distantPast,
+            slotIndex: 1
+        )
+        let playlistTrack = NowPlayingTrack(
+            source: .appleMusicInApp,
+            entryID: playlistEntry.id,
+            albumTitle: nil,
+            title: "Midnight Tea",
+            subtitle: "Lo-Fi Artist",
+            artworkURL: nil,
+            trackURL: URL(string: "https://music.apple.com/jp/album/midnight-tea/999999999?i=999999991")
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: playlistTrack, matchedEntry: playlistEntry) == TrackOpenTargets(
+            primary: URL(string: "music://music.apple.com/jp/playlist/lo-fi-japan/pl.38eb70f47b834187a21cf4e8e5833f35")!,
+            fallback: URL(string: "https://music.apple.com/jp/playlist/lo-fi-japan/pl.38eb70f47b834187a21cf4e8e5833f35")
+        ))
+
+        // External Music.app source -> resolves matchedEntry.url
+        let musicAppTrack = NowPlayingTrack(
+            source: .musicApp,
+            entryID: nil,
+            albumTitle: albumEntry.title,
+            title: "Lady",
+            subtitle: "D'Angelo",
+            artworkURL: nil,
+            trackURL: nil
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: musicAppTrack, matchedEntry: albumEntry) == TrackOpenTargets(
+            primary: URL(string: "music://music.apple.com/jp/album/brown-sugar/1440842296")!,
+            fallback: URL(string: "https://music.apple.com/jp/album/brown-sugar/1440842296")
+        ))
+
+        // Subdomain *.music.apple.com -> converts to music:// primary + https:// fallback
+        var subdomainEntry = albumEntry
+        subdomainEntry.url = "https://beta.music.apple.com/jp/album/brown-sugar/1440842296"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: songTrack, matchedEntry: subdomainEntry) == TrackOpenTargets(
+            primary: URL(string: "music://beta.music.apple.com/jp/album/brown-sugar/1440842296")!,
+            fallback: URL(string: "https://beta.music.apple.com/jp/album/brown-sugar/1440842296")
+        ))
+
+        // Already music:// on matchedEntry.url -> primary as-is, fallback nil
+        var alreadyDeepLinkEntry = albumEntry
+        alreadyDeepLinkEntry.url = "music://music.apple.com/jp/album/brown-sugar/1440842296"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: songTrack, matchedEntry: alreadyDeepLinkEntry) == TrackOpenTargets(
+            primary: URL(string: "music://music.apple.com/jp/album/brown-sugar/1440842296")!,
+            fallback: nil
+        ))
+
+        // Non-music.apple.com host on matchedEntry.url -> kept as https primary without music:// conversion
+        var nonAppleMusicHostEntry = albumEntry
+        nonAppleMusicHostEntry.url = "https://example.com/jp/album/brown-sugar/1440842296"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: songTrack, matchedEntry: nonAppleMusicHostEntry) == TrackOpenTargets(
+            primary: URL(string: "https://example.com/jp/album/brown-sugar/1440842296")!,
+            fallback: nil
+        ))
+
+        // Empty or invalid scheme on matchedEntry.url -> nil even if track.trackURL is valid
+        var emptyURLEntry = albumEntry
+        emptyURLEntry.url = ""
+        #expect(NowPlayingTrackOpenResolver.resolve(track: songTrack, matchedEntry: emptyURLEntry) == nil)
+
+        var invalidSchemeEntry = albumEntry
+        invalidSchemeEntry.url = "javascript:alert(1)"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: songTrack, matchedEntry: invalidSchemeEntry) == nil)
+    }
+
+    @Test func resolveOpenTargetsForSpotify() {
+        let albumEntry = MediaEntry(
+            kind: .album,
+            provider: .spotify,
+            id: "4LH4d3cOWNNsVw41Gqt2kv",
+            title: "The Dark Side of the Moon",
+            artist: "Pink Floyd",
+            country: "",
+            url: "https://open.spotify.com/album/4LH4d3cOWNNsVw41Gqt2kv",
+            artworkURL: "",
+            addedAt: .distantPast,
+            slotIndex: 0
+        )
+
+        // Ignores spotify:track:<id> and resolves matchedEntry (album)
+        let trackURI = NowPlayingTrack(
+            source: .spotify,
+            entryID: albumEntry.id,
+            albumTitle: albumEntry.title,
+            title: "Time",
+            subtitle: "Pink Floyd",
+            artworkURL: nil,
+            trackURL: URL(string: "spotify:track:3TO7bbrUKrOSPGRTB5MeCz")
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: trackURI, matchedEntry: albumEntry) == TrackOpenTargets(
+            primary: URL(string: "spotify:album:4LH4d3cOWNNsVw41Gqt2kv")!,
+            fallback: URL(string: "https://open.spotify.com/album/4LH4d3cOWNNsVw41Gqt2kv")
+        ))
+
+        // Ignores https://open.spotify.com/track/<id> and resolves matchedEntry (album)
+        let webTrack = NowPlayingTrack(
+            source: .spotify,
+            entryID: albumEntry.id,
+            albumTitle: albumEntry.title,
+            title: "Time",
+            subtitle: "Pink Floyd",
+            artworkURL: nil,
+            trackURL: URL(string: "https://open.spotify.com/track/3TO7bbrUKrOSPGRTB5MeCz?si=abc123")
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: webTrack, matchedEntry: albumEntry) == TrackOpenTargets(
+            primary: URL(string: "spotify:album:4LH4d3cOWNNsVw41Gqt2kv")!,
+            fallback: URL(string: "https://open.spotify.com/album/4LH4d3cOWNNsVw41Gqt2kv")
+        ))
+
+        // Playlist entry with single-track URL -> resolves spotify:playlist:<id> + matchedEntry.url
+        let playlistEntry = MediaEntry(
+            kind: .playlist,
+            provider: .spotify,
+            id: "37i9dQZF1DXcBWIGoYBM5M",
+            title: "Today's Top Hits",
+            artist: "Spotify",
+            country: "",
+            url: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=keepme",
+            artworkURL: "",
+            addedAt: .distantPast,
+            slotIndex: 0
+        )
+        let playlistTrack = NowPlayingTrack(
+            source: .spotify,
+            entryID: playlistEntry.id,
+            albumTitle: nil,
+            title: "Some Track",
+            subtitle: "Some Artist",
+            artworkURL: nil,
+            trackURL: URL(string: "spotify:track:3TO7bbrUKrOSPGRTB5MeCz")
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: playlistTrack, matchedEntry: playlistEntry) == TrackOpenTargets(
+            primary: URL(string: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")!,
+            fallback: URL(string: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M?si=keepme")
+        ))
+
+        // Empty matchedEntry.url -> constructs open.spotify.com fallback from kind + id
+        var playlistEntryNoURL = playlistEntry
+        playlistEntryNoURL.url = ""
+        #expect(NowPlayingTrackOpenResolver.resolve(track: playlistTrack, matchedEntry: playlistEntryNoURL) == TrackOpenTargets(
+            primary: URL(string: "spotify:playlist:37i9dQZF1DXcBWIGoYBM5M")!,
+            fallback: URL(string: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")
+        ))
+
+        // Empty id with valid HTTP(S) matchedEntry.url -> uses URL as primary, fallback nil
+        let urlOnlyEntry = MediaEntry(
+            kind: .playlist,
+            provider: .spotify,
+            id: "   ",
+            title: "URL Only",
+            artist: "Spotify",
+            country: "",
+            url: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M",
+            artworkURL: "",
+            addedAt: .distantPast,
+            slotIndex: 0
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: playlistTrack, matchedEntry: urlOnlyEntry) == TrackOpenTargets(
+            primary: URL(string: "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M")!,
+            fallback: nil
+        ))
+
+        // Empty id and invalid/empty matchedEntry.url -> nil even when track.trackURL is set
+        var invalidEntry = urlOnlyEntry
+        invalidEntry.url = "javascript:alert(1)"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: playlistTrack, matchedEntry: invalidEntry) == nil)
+    }
+
+    @Test func resolveOpenTargetsForSoundCloud() {
+        let setEntry = MediaEntry(
+            kind: .playlist,
+            provider: .soundcloud,
+            id: "sc~artist~sets~mix",
+            title: "Night Mix",
+            artist: "Artist",
+            country: "",
+            url: "https://soundcloud.com/artist/sets/mix",
+            artworkURL: "",
+            addedAt: .distantPast,
+            slotIndex: 0
+        )
+
+        // Ignores track.trackURL and resolves matchedEntry.url (playlist/set)
+        let withTrackURL = NowPlayingTrack(
+            source: .soundcloud,
+            entryID: setEntry.id,
+            albumTitle: nil,
+            title: "Track 1",
+            subtitle: "Artist",
+            artworkURL: nil,
+            trackURL: URL(string: "https://soundcloud.com/artist/track-1")
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: setEntry) == TrackOpenTargets(
+            primary: URL(string: "https://soundcloud.com/artist/sets/mix")!,
+            fallback: nil
+        ))
+
+        // Preserves Discover playlist URL (weekly::...) while stripping query params & fragment
+        let discoverEntry = MediaEntry(
+            kind: .playlist,
+            provider: .soundcloud,
+            id: "sc~discover~sets~weekly%3A%3Amatsuokashuhei",
+            title: "SoundCloud Weekly",
+            artist: "SoundCloud",
+            country: "",
+            url: "https://soundcloud.com/discover/sets/weekly::matsuokashuhei?si=abc&utm_source=share&in_system_playlist=weekly%3A%3Amatsuokashuhei#t=0:30",
+            artworkURL: "",
+            addedAt: .distantPast,
+            slotIndex: 0
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: discoverEntry) == TrackOpenTargets(
+            primary: URL(string: "https://soundcloud.com/discover/sets/weekly::matsuokashuhei")!,
+            fallback: nil
+        ))
+
+        // Strips ?in=...&si=...&utm_medium=... and #top fragment from matchedEntry.url
+        var querySetEntry = setEntry
+        querySetEntry.url = "https://soundcloud.com/artist/sets/mix?in=artist/sets/other&si=xyz&utm_medium=share#top"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: querySetEntry) == TrackOpenTargets(
+            primary: URL(string: "https://soundcloud.com/artist/sets/mix")!,
+            fallback: nil
+        ))
+
+        // Preserves secret_token query parameter while stripping other parameters and fragments
+        var privateQueryTokenEntry = setEntry
+        privateQueryTokenEntry.url = "https://soundcloud.com/artist/sets/private?secret_token=s-12345&in=artist/sets/other&si=abc#t=1:00"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: privateQueryTokenEntry) == TrackOpenTargets(
+            primary: URL(string: "https://soundcloud.com/artist/sets/private?secret_token=s-12345")!,
+            fallback: nil
+        ))
+
+        // Preserves path-style secret link (/s-XXXXX) while stripping extraneous query parameters
+        var privatePathTokenEntry = setEntry
+        privatePathTokenEntry.url = "https://soundcloud.com/artist/sets/private/s-12345?in_system_playlist=weekly&si=abc"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: privatePathTokenEntry) == TrackOpenTargets(
+            primary: URL(string: "https://soundcloud.com/artist/sets/private/s-12345")!,
+            fallback: nil
+        ))
+
+        // Sanitizes subdomains (e.g. m.soundcloud.com) as well
+        var mobileSubdomainEntry = setEntry
+        mobileSubdomainEntry.url = "https://m.soundcloud.com/artist/sets/mix?auto_play=true&utm_source=test#t=0:15"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: mobileSubdomainEntry) == TrackOpenTargets(
+            primary: URL(string: "https://m.soundcloud.com/artist/sets/mix")!,
+            fallback: nil
+        ))
+
+        // Falls back to canonicalURL(fromID:) when matchedEntry.url is empty (ignores track.trackURL)
+        var emptyURLEntry = setEntry
+        emptyURLEntry.url = ""
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: emptyURLEntry) == TrackOpenTargets(
+            primary: URL(string: "https://soundcloud.com/artist/sets/mix")!,
+            fallback: nil
+        ))
+
+        var emptyDiscoverURLEntry = discoverEntry
+        emptyDiscoverURLEntry.url = ""
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: emptyDiscoverURLEntry) == TrackOpenTargets(
+            primary: URL(string: "https://soundcloud.com/discover/sets/weekly::matsuokashuhei")!,
+            fallback: nil
+        ))
+
+        // Rejects non-HTTP(S) schemes on matchedEntry.url and falls back to canonicalURL(fromID:)
+        var badSchemeResolvableIDEntry = setEntry
+        badSchemeResolvableIDEntry.url = "javascript:alert(1)"
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: badSchemeResolvableIDEntry) == TrackOpenTargets(
+            primary: URL(string: "https://soundcloud.com/artist/sets/mix")!,
+            fallback: nil
+        ))
+
+        // Returns nil when matchedEntry.url has non-HTTP(S) scheme and ID is unresolvable (even with valid track.trackURL)
+        let nonHTTPEntry = MediaEntry(
+            kind: .playlist,
+            provider: .soundcloud,
+            id: "invalid-id",
+            title: "Invalid",
+            artist: "Artist",
+            country: "",
+            url: "file:///tmp/track.mp3",
+            artworkURL: "",
+            addedAt: .distantPast,
+            slotIndex: 0
+        )
+        #expect(NowPlayingTrackOpenResolver.resolve(track: withTrackURL, matchedEntry: nonHTTPEntry) == nil)
+    }
+
     // MARK: - NowPlayingTrack.matchingEntry(in:)
 
     @Test func matchingEntryPrefersEntryIDAndDoesNotCrossMatch() {
@@ -2324,5 +2703,78 @@ struct NowPlayingModelTests {
             observedAlbumTitle: "Album B",
             pendingEntryID: nil
         ))
+    }
+
+    @Test func soundCloudTrackWindowTitleFormatting() {
+        #expect(SoundCloudTrackWindowPolicy.windowTitle(for: "Flickermood") == "Flickermood — SoundCloud")
+        #expect(SoundCloudTrackWindowPolicy.windowTitle(for: "  Flickermood  ") == "Flickermood — SoundCloud")
+        #expect(SoundCloudTrackWindowPolicy.windowTitle(for: nil) == "SoundCloud")
+        #expect(SoundCloudTrackWindowPolicy.windowTitle(for: "") == "SoundCloud")
+        #expect(SoundCloudTrackWindowPolicy.windowTitle(for: "   \n ") == "SoundCloud")
+    }
+
+    @Test func soundCloudTrackWindowPopupRouting() {
+        // Regular SoundCloud track/profile links load in the same webView
+        #expect(!SoundCloudTrackWindowPolicy.shouldOpenInPopup(
+            url: URL(string: "https://soundcloud.com/forss/flickermood"),
+            hasExplicitWindowSize: false
+        ))
+        #expect(!SoundCloudTrackWindowPolicy.shouldOpenInPopup(
+            url: URL(string: "https://soundcloud.com/forss/sets/soulhack"),
+            hasExplicitWindowSize: false
+        ))
+
+        // OAuth providers and SoundCloud sign-in/connect paths open in a popup window
+        #expect(SoundCloudTrackWindowPolicy.shouldOpenInPopup(
+            url: URL(string: "https://accounts.google.com/o/oauth2/v2/auth"),
+            hasExplicitWindowSize: false
+        ))
+        #expect(SoundCloudTrackWindowPolicy.shouldOpenInPopup(
+            url: URL(string: "https://appleid.apple.com/auth/authorize"),
+            hasExplicitWindowSize: false
+        ))
+        #expect(SoundCloudTrackWindowPolicy.shouldOpenInPopup(
+            url: URL(string: "https://secure.soundcloud.com/connect"),
+            hasExplicitWindowSize: false
+        ))
+        #expect(SoundCloudTrackWindowPolicy.shouldOpenInPopup(
+            url: URL(string: "https://soundcloud.com/signin"),
+            hasExplicitWindowSize: false
+        ))
+
+        // Explicit JS window.open dimensions or nil/about:blank URLs open in a popup
+        #expect(SoundCloudTrackWindowPolicy.shouldOpenInPopup(
+            url: URL(string: "https://soundcloud.com/forss/flickermood"),
+            hasExplicitWindowSize: true
+        ))
+        #expect(SoundCloudTrackWindowPolicy.shouldOpenInPopup(
+            url: nil,
+            hasExplicitWindowSize: false
+        ))
+        #expect(SoundCloudTrackWindowPolicy.shouldOpenInPopup(
+            url: URL(string: "about:blank"),
+            hasExplicitWindowSize: false
+        ))
+    }
+
+    @Test func soundCloudTrackWindowExternalBrowserURLResolution() {
+        let trackURL = URL(string: "https://soundcloud.com/forss/flickermood")!
+        let navigatedURL = URL(string: "https://soundcloud.com/forss/sets/soulhack")!
+        let httpURL = URL(string: "http://soundcloud.com/forss/flickermood")!
+        let aboutBlank = URL(string: "about:blank")!
+        let fileURL = URL(string: "file:///tmp/test.html")!
+
+        // Uses HTTP(S) webView URL when present
+        #expect(SoundCloudTrackWindowPolicy.externalBrowserURL(webViewURL: navigatedURL, fallbackURL: trackURL) == navigatedURL)
+        #expect(SoundCloudTrackWindowPolicy.externalBrowserURL(webViewURL: httpURL, fallbackURL: trackURL) == httpURL)
+
+        // Falls back to requested URL when webView URL is nil or non-HTTP(S)
+        #expect(SoundCloudTrackWindowPolicy.externalBrowserURL(webViewURL: nil, fallbackURL: trackURL) == trackURL)
+        #expect(SoundCloudTrackWindowPolicy.externalBrowserURL(webViewURL: aboutBlank, fallbackURL: trackURL) == trackURL)
+        #expect(SoundCloudTrackWindowPolicy.externalBrowserURL(webViewURL: fileURL, fallbackURL: trackURL) == trackURL)
+
+        // Returns nil when neither URL is HTTP(S)
+        #expect(SoundCloudTrackWindowPolicy.externalBrowserURL(webViewURL: aboutBlank, fallbackURL: nil) == nil)
+        #expect(SoundCloudTrackWindowPolicy.externalBrowserURL(webViewURL: nil, fallbackURL: aboutBlank) == nil)
     }
 }
