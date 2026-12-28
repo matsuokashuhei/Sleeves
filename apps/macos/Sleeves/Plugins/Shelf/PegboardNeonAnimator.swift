@@ -2,9 +2,9 @@
 //  PegboardNeonAnimator.swift
 //  Sleeves
 //
-//  ペグボード背面ネオンの「Living Neon」アニメーション・Ambilightパレット抽出を担うモジュール。
+//  ペグボード背面ネオンの「Living Neon」アニメーション・Ambilightパレット追跡を担うモジュール。
 //  - PegboardNeonWave: Flicker / Breathe / 点灯イグニッション / Flow の決定論的波形関数
-//  - ArtworkNeonPaletteExtractor: ジャケット画像(24×24 RGBA8)から AgX 向け3ゾーンリニアHDR色抽出
+//  - ArtworkNeonPaletteExtractor (NSImage 橋渡し): Shared/PegboardNeonLogic.swift の純ロジックを利用
 //  - NowPlayingNeonTracker: PlaybackMonitor / アプリ非表示を監視し、再生中アートワーク色と再生状態を追跡
 //
 
@@ -102,212 +102,14 @@ enum PegboardNeonWave {
     }
 }
 
-// MARK: - Artwork Ambilight Palette Extractor
+// MARK: - NSImage Convenience Bridge
 
-/// アルバムジャケット画像から AgX 向け 3 ゾーンリニア HDR ネオン色を抽出する。
-enum ArtworkNeonPaletteExtractor {
-
-    /// グレースケール・無彩色ジャケット時のフォールバックパレット
-    /// (Electric Blue -> Neon Violet -> Cyber Cyan)
-    static let fallbackZones: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>) = (
-        SIMD3<Float>(0.10, 0.012, 1.00),
-        SIMD3<Float>(0.42, 0.018, 1.00),
-        SIMD3<Float>(0.015, 0.72, 1.00)
-    )
-
-    /// 24×24 RGBA8 へ縮小描画して 12 色相バケットを集計し、
-    /// 十分離れた 3 ゾーンを AgX 向け高彩度リニア HDR 発光色として返す。
+extension ArtworkNeonPaletteExtractor {
     static func extractZones(from image: NSImage) -> (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)? {
-        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil),
-              let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
-        else {
+        guard let cgImage = image.cgImage(forProposedRect: nil, context: nil, hints: nil) else {
             return nil
         }
-
-        let side = 24
-        let bytesPerRow = side * 4
-        var pixels = [UInt8](repeating: 0, count: bytesPerRow * side)
-        let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
-
-        guard let ctx = CGContext(
-            data: &pixels,
-            width: side,
-            height: side,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: colorSpace,
-            bitmapInfo: bitmapInfo
-        ) else {
-            return nil
-        }
-
-        ctx.interpolationQuality = .low
-        ctx.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
-
-        let bucketCount = 12
-        var bucketWeight = [Double](repeating: 0, count: bucketCount)
-        var bucketR = [Double](repeating: 0, count: bucketCount)
-        var bucketG = [Double](repeating: 0, count: bucketCount)
-        var bucketB = [Double](repeating: 0, count: bucketCount)
-
-        let totalPixels = side * side
-        for i in 0..<totalPixels {
-            let offset = i * 4
-            let aByte = pixels[offset + 3]
-            guard aByte >= 16 else { continue }
-            let alpha = Double(aByte) / 255.0
-            let r = min(1.0, (Double(pixels[offset]) / 255.0) / alpha)
-            let g = min(1.0, (Double(pixels[offset + 1]) / 255.0) / alpha)
-            let b = min(1.0, (Double(pixels[offset + 2]) / 255.0) / alpha)
-
-            let (h, s, v) = rgbToHSB(r: r, g: g, b: b)
-            guard v >= 0.14, s >= 0.18 else { continue }
-
-            let idx = min(bucketCount - 1, max(0, Int(floor(h * Double(bucketCount))) % bucketCount))
-            let weight = s * s * (0.35 + 0.65 * v)
-            bucketWeight[idx] += weight
-            bucketR[idx] += r * weight
-            bucketG[idx] += g * weight
-            bucketB[idx] += b * weight
-        }
-
-        // 彩度重み順にソートし、60°(2バケット)以上離れたバケットを最大3つ採用
-        let ranked = (0..<bucketCount)
-            .filter { bucketWeight[$0] > 0.001 }
-            .sorted { bucketWeight[$0] > bucketWeight[$1] }
-
-        guard !ranked.isEmpty else {
-            return fallbackZones
-        }
-
-        var chosenBuckets: [Int] = []
-        for idx in ranked {
-            let wellSeparated = chosenBuckets.allSatisfy { existing in
-                circularBucketDistance(idx, existing, total: bucketCount) >= 2
-            }
-            if wellSeparated {
-                chosenBuckets.append(idx)
-                if chosenBuckets.count == 3 { break }
-            }
-        }
-
-        var chosenHues: [(h: Double, s: Double)] = chosenBuckets.map { idx in
-            let w = max(bucketWeight[idx], 1e-6)
-            let avgR = bucketR[idx] / w
-            let avgG = bucketG[idx] / w
-            let avgB = bucketB[idx] / w
-            let (h, s, _) = rgbToHSB(r: avgR, g: avgG, b: avgB)
-            return (h: h, s: s)
-        }
-
-        // 3色未満の場合は主色から±45°/±90°の調和ネオン補完色を生成
-        if chosenHues.count == 1 {
-            let primary = chosenHues[0]
-            chosenHues.append((h: wrapHue(primary.h + 45.0 / 360.0), s: primary.s))
-            chosenHues.append((h: wrapHue(primary.h + 90.0 / 360.0), s: primary.s))
-        } else if chosenHues.count == 2 {
-            let first = chosenHues[0]
-            let second = chosenHues[1]
-            let candidateA = wrapHue(first.h + 45.0 / 360.0)
-            let candidateB = wrapHue(first.h - 45.0 / 360.0)
-            let chosenCompanion = circularHueDistance(candidateA, second.h) >= circularHueDistance(candidateB, second.h)
-                ? candidateA
-                : candidateB
-            chosenHues.append((h: chosenCompanion, s: max(first.s, second.s)))
-        }
-
-        guard chosenHues.count >= 3 else {
-            return fallbackZones
-        }
-
-        return (
-            boostToLinearNeon(hue: chosenHues[0].h, saturation: chosenHues[0].s),
-            boostToLinearNeon(hue: chosenHues[1].h, saturation: chosenHues[1].s),
-            boostToLinearNeon(hue: chosenHues[2].h, saturation: chosenHues[2].s)
-        )
-    }
-
-    /// リニア HDR ネオン原色を sRGB 表現へ変換する（Jフック反射・ジャケットリム用）。
-    static func linearToSRGB(_ linear: SIMD3<Float>) -> (r: Double, g: Double, b: Double) {
-        let invGamma = 1.0 / 2.2
-        let r = pow(max(0.0, min(1.0, Double(linear.x))), invGamma)
-        let g = pow(max(0.0, min(1.0, Double(linear.y))), invGamma)
-        let b = pow(max(0.0, min(1.0, Double(linear.z))), invGamma)
-        return (r: r, g: g, b: b)
-    }
-
-    /// HSB 色相を AgX Filmic 向けの狭帯域リニア HDR ネオン原色へブーストする。
-    private static func boostToLinearNeon(hue: Double, saturation: Double) -> SIMD3<Float> {
-        let boostedSat = min(1.0, max(0.86, saturation * 1.15 + 0.14))
-        let (sr, sg, sb) = hsbToRGB(h: wrapHue(hue), s: boostedSat, b: 1.0)
-        let peak = max(sr, max(sg, sb))
-        let normR = sr / max(peak, 1e-4)
-        let normG = sg / max(peak, 1e-4)
-        let normB = sb / max(peak, 1e-4)
-
-        let linR = max(0.012, min(1.0, pow(max(0.0, normR), 2.2)))
-        let linG = max(0.012, min(1.0, pow(max(0.0, normG), 2.2)))
-        let linB = max(0.012, min(1.0, pow(max(0.0, normB), 2.2)))
-        let linPeak = max(linR, max(linG, linB))
-        return SIMD3<Float>(
-            Float(linR / max(linPeak, 1e-4)),
-            Float(linG / max(linPeak, 1e-4)),
-            Float(linB / max(linPeak, 1e-4))
-        )
-    }
-
-    private static func circularBucketDistance(_ a: Int, _ b: Int, total: Int) -> Int {
-        let diff = abs(a - b)
-        return min(diff, total - diff)
-    }
-
-    private static func circularHueDistance(_ a: Double, _ b: Double) -> Double {
-        let diff = abs(a - b)
-        return min(diff, 1.0 - diff)
-    }
-
-    private static func wrapHue(_ h: Double) -> Double {
-        let rem = h.truncatingRemainder(dividingBy: 1.0)
-        return rem < 0.0 ? rem + 1.0 : rem
-    }
-
-    private static func rgbToHSB(r: Double, g: Double, b: Double) -> (h: Double, s: Double, b: Double) {
-        let maxC = max(r, max(g, b))
-        let minC = min(r, min(g, b))
-        let delta = maxC - minC
-
-        let v = maxC
-        let s = maxC > 1e-6 ? (delta / maxC) : 0.0
-        var h = 0.0
-        if delta > 1e-6 {
-            if maxC == r {
-                h = ((g - b) / delta).truncatingRemainder(dividingBy: 6.0)
-            } else if maxC == g {
-                h = ((b - r) / delta) + 2.0
-            } else {
-                h = ((r - g) / delta) + 4.0
-            }
-            h /= 6.0
-            if h < 0.0 { h += 1.0 }
-        }
-        return (h: h, s: s, b: v)
-    }
-
-    private static func hsbToRGB(h: Double, s: Double, b: Double) -> (r: Double, g: Double, b: Double) {
-        let h6 = h * 6.0
-        let sector = Int(floor(h6)) % 6
-        let f = h6 - floor(h6)
-        let p = b * (1.0 - s)
-        let q = b * (1.0 - f * s)
-        let t = b * (1.0 - (1.0 - f) * s)
-        switch sector {
-        case 0:  return (b, t, p)
-        case 1:  return (q, b, p)
-        case 2:  return (p, b, t)
-        case 3:  return (p, q, b)
-        case 4:  return (t, p, b)
-        default: return (b, p, q)
-        }
+        return extractZones(from: cgImage)
     }
 }
 
@@ -332,9 +134,15 @@ final class NowPlayingNeonTracker: ObservableObject {
         NowPlayingNeonTracker.defaultAdaptiveZones
 
     private static let maxPaletteCacheEntries = 24
+    private static let pendingSeedTTL: TimeInterval = 3.5
+
     private var paletteCache: [String: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)] = [:]
     private var paletteCacheOrder: [String] = []
+    private var pendingSeedGuard = PegboardPendingSeedGuard()
+    private var pendingSeedExpiryTask: Task<Void, Never>?
+    private var pendingSeedGeneration: UInt64 = 0
     private var fetchTask: Task<Void, Never>?
+    private var inFlightFetchKey: String?
     private var cancellables: Set<AnyCancellable> = []
     private var visibilityObservers: [NSObjectProtocol] = []
 
@@ -378,19 +186,64 @@ final class NowPlayingNeonTracker: ObservableObject {
         .store(in: &cancellables)
     }
 
-    /// 既知のジャケット画像から即座に 3 ゾーンパレットを抽出してキャッシュし、
-    /// 進行中のアートワーク取得をキャンセルしたうえで adaptiveZones へ即時反映する。
-    func seedArtwork(_ image: NSImage?, forEntryID entryID: String) {
+    /// 既知のジャケット画像から即座に 3 ゾーンパレットを抽出して adaptiveZones へ即時反映する。
+    /// - アルバムは全曲同一ジャケットのため `entry:<id>` へキャッシュする。
+    /// - プレイリストはタップ直後の即時フィードバックとして反映するのみで、`entry:<id>` を永続キャッシュせず
+    ///   後続の再生中トラック固有アートワーク取得を阻害しない。
+    /// - 切替完了前の旧曲通知によるチラつきを抑止するため短時間ガードを張る。
+    func seedArtwork(
+        _ image: NSImage?,
+        forEntryID entryID: String,
+        kind: MediaEntry.Kind = .album
+    ) {
         guard let image, !entryID.isEmpty else { return }
         guard let zones = ArtworkNeonPaletteExtractor.extractZones(from: image) else {
-            Self.logger.debug("pegboard neon seedArtwork skipped (extraction returned nil): entryID=\(entryID, privacy: .public)")
+            Self.logger.debug("pegboard neon seedArtwork skipped (extraction returned nil): entryID=\(entryID, privacy: .public) kind=\(kind.rawValue, privacy: .public)")
             return
         }
-        let key = "entry:\(entryID)"
-        storeInCache(zones, forKey: key)
-        fetchTask?.cancel()
-        fetchTask = nil
-        applyZones(zones, source: "seed:\(entryID)")
+        if kind == .album {
+            storeInCache(zones, forKey: "entry:\(entryID)")
+        }
+        armPendingSeed(entryID: entryID)
+        cancelFetch()
+        applyZones(zones, source: "seed:\(kind.rawValue):\(entryID)")
+    }
+
+    /// 再生要求が失敗した場合などに、指定エントリ向けのペンディングシードを即時解除し
+    /// 現在の `PlaybackMonitor` 状態へ再同期する。
+    func clearPendingSeed(forEntryID entryID: String) {
+        guard pendingSeedGuard.clearIfMatching(entryID: entryID) else { return }
+        cancelPendingSeedExpiry()
+        Self.logger.notice("pegboard neon pending seed cleared; resyncing with current playback: entryID=\(entryID, privacy: .public)")
+        handlePlaybackUpdate(
+            state: PlaybackMonitor.shared.nowPlayingState,
+            inAppArtwork: PlaybackMonitor.shared.currentInAppArtwork
+        )
+    }
+
+    private func armPendingSeed(entryID: String) {
+        pendingSeedGuard.arm(entryID: entryID, now: Date(), ttl: Self.pendingSeedTTL)
+        pendingSeedGeneration &+= 1
+        let generation = pendingSeedGeneration
+        pendingSeedExpiryTask?.cancel()
+        pendingSeedExpiryTask = Task { [weak self] in
+            let nanos = UInt64(Self.pendingSeedTTL * 1_000_000_000)
+            try? await Task.sleep(nanoseconds: nanos)
+            guard !Task.isCancelled, let self, self.pendingSeedGeneration == generation else { return }
+            guard let expiredEntryID = self.pendingSeedGuard.entryID else { return }
+            self.pendingSeedGuard.clear()
+            self.pendingSeedExpiryTask = nil
+            Self.logger.notice("pegboard neon pending seed expired; resyncing with current playback: entryID=\(expiredEntryID, privacy: .public)")
+            self.handlePlaybackUpdate(
+                state: PlaybackMonitor.shared.nowPlayingState,
+                inAppArtwork: PlaybackMonitor.shared.currentInAppArtwork
+            )
+        }
+    }
+
+    private func cancelPendingSeedExpiry() {
+        pendingSeedExpiryTask?.cancel()
+        pendingSeedExpiryTask = nil
     }
 
     private func handlePlaybackUpdate(state: NowPlayingState, inAppArtwork: MusicKit.Artwork?) {
@@ -401,8 +254,12 @@ final class NowPlayingNeonTracker: ObservableObject {
         }
 
         guard let track = state.track else {
-            fetchTask?.cancel()
-            fetchTask = nil
+            if pendingSeedGuard.entryID != nil {
+                pendingSeedGuard.clear()
+                cancelPendingSeedExpiry()
+                Self.logger.debug("pegboard neon pending seed cleared on playback stop")
+            }
+            cancelFetch()
             return
         }
 
@@ -410,91 +267,262 @@ final class NowPlayingNeonTracker: ObservableObject {
             ShelfManager.shared.store(for: $0).entries
         }
         let matchedEntry = track.matchingEntry(in: openEntries)
-        let entryKey = (matchedEntry?.id ?? track.entryID).map { "entry:\($0)" }
+        let observedEntryID = matchedEntry?.id ?? track.entryID
 
-        let resolvedURL = Self.resolveFetchableArtworkURL(
-            trackURL: track.artworkURL,
-            inAppArtwork: inAppArtwork,
-            matchedEntry: matchedEntry
+        let hadPendingSeed = pendingSeedGuard.entryID != nil
+        if case .suppressStale(let pendingID) = pendingSeedGuard.evaluate(
+            observedEntryID: observedEntryID,
+            hasTrack: true,
+            now: Date()
+        ) {
+            Self.logger.debug("pegboard neon suppressed stale track during pending seed: observed=\(observedEntryID ?? "nil", privacy: .public) pending=\(pendingID, privacy: .public) title=\(track.title, privacy: .public)")
+            return
+        }
+        if hadPendingSeed && pendingSeedGuard.entryID == nil {
+            cancelPendingSeedExpiry()
+        }
+
+        let trackURL = PegboardArtworkResolver.resolveTrackArtworkURL(
+            source: track.source,
+            trackArtworkURL: track.artworkURL,
+            inAppArtworkURL: inAppArtwork?.url(width: 120, height: 120)
         )
-        let urlKey = resolvedURL.map { "url:\($0.absoluteString)" }
+        let entryURL = matchedEntry.flatMap {
+            $0.artworkURL.isEmpty ? nil : URL(string: $0.artworkURL)
+        }
+        let plan = PegboardArtworkResolver.resolve(
+            matchedEntryKind: matchedEntry?.kind,
+            entryID: observedEntryID,
+            trackArtworkURL: trackURL,
+            entryArtworkURL: entryURL,
+            hasMatchedEntry: matchedEntry != nil
+        )
 
+        switch plan {
+        case .none:
+            cancelFetch()
+
+        case .albumFirst(let entryKey, let trackURL, let fallbackURL):
+            handleAlbumFirst(
+                entryKey: entryKey,
+                trackURL: trackURL,
+                fallbackURL: fallbackURL,
+                matchedEntry: matchedEntry,
+                trackTitle: track.title
+            )
+
+        case .trackURLFirst(let trackURL, let fallbackEntryKey, let fallbackURL):
+            handleTrackURLFirst(
+                trackURL: trackURL,
+                fallbackEntryKey: fallbackEntryKey,
+                fallbackURL: fallbackURL,
+                matchedEntry: matchedEntry,
+                trackTitle: track.title
+            )
+
+        case .entryFallback(let entryKey, let fallbackURL):
+            handleEntryFallback(
+                entryKey: entryKey,
+                fallbackURL: fallbackURL,
+                matchedEntry: matchedEntry,
+                trackTitle: track.title
+            )
+        }
+    }
+
+    private func handleAlbumFirst(
+        entryKey: String?,
+        trackURL: URL?,
+        fallbackURL: URL?,
+        matchedEntry: MediaEntry?,
+        trackTitle: String
+    ) {
         if let entryKey, let cached = cachedZones(forKey: entryKey) {
-            fetchTask?.cancel()
-            fetchTask = nil
-            applyZones(cached, source: "cache:\(entryKey)")
+            cancelFetch()
+            applyZones(cached, source: "album-cache:\(entryKey)")
             return
         }
+
+        let remoteURL = trackURL ?? fallbackURL
+        let urlKey = remoteURL.map { "url:\($0.absoluteString)" }
         if let urlKey, let cached = cachedZones(forKey: urlKey) {
-            fetchTask?.cancel()
-            fetchTask = nil
+            cancelFetch()
             if let entryKey { storeInCache(cached, forKey: entryKey) }
-            applyZones(cached, source: "cache:\(urlKey)")
+            applyZones(cached, source: "album-url-cache:\(urlKey)")
             return
         }
 
-        guard matchedEntry != nil || resolvedURL != nil else {
-            fetchTask?.cancel()
-            fetchTask = nil
-            return
-        }
+        let targetKey = entryKey ?? urlKey ?? "album:\(trackTitle)"
+        guard inFlightFetchKey != targetKey || fetchTask == nil else { return }
 
-        fetchTask?.cancel()
-        fetchTask = Task { [weak self] in
+        startFetch(key: targetKey) { [weak self] in
             guard let self else { return }
 
-            // 1. ローカルキャッシュ済みジャケット画像があればネットワーク無しで即時抽出
-            if let matchedEntry, let localImage = await ShelfStore.artworkImage(for: matchedEntry) {
-                guard !Task.isCancelled else { return }
-                if let zones = ArtworkNeonPaletteExtractor.extractZones(from: localImage) {
-                    if let entryKey { self.storeInCache(zones, forKey: entryKey) }
-                    if let urlKey { self.storeInCache(zones, forKey: urlKey) }
-                    self.applyZones(zones, source: "local:\(matchedEntry.id)")
-                    return
+            if let matchedEntry {
+                Self.logger.debug("pegboard neon album local artwork lookup started: entryID=\(matchedEntry.id, privacy: .public)")
+                if let localImage = await ShelfStore.artworkImage(for: matchedEntry) {
+                    guard !Task.isCancelled else { return }
+                    if let zones = ArtworkNeonPaletteExtractor.extractZones(from: localImage) {
+                        if let entryKey { self.storeInCache(zones, forKey: entryKey) }
+                        if let urlKey { self.storeInCache(zones, forKey: urlKey) }
+                        self.applyZones(zones, source: "album-local:\(matchedEntry.id)")
+                        return
+                    }
+                    Self.logger.error("pegboard neon album local artwork extract failed: entryID=\(matchedEntry.id, privacy: .public)")
+                } else {
+                    Self.logger.debug("pegboard neon album local artwork miss: entryID=\(matchedEntry.id, privacy: .public)")
                 }
             }
 
-            // 2. ネットワーク経由でアートワークを取得して抽出
-            guard let url = resolvedURL else { return }
-            Self.logger.debug("pegboard neon artwork fetch started: url=\(url.absoluteString, privacy: .public)")
-            do {
-                let (data, _) = try await URLSession.shared.data(from: url)
+            guard let url = remoteURL else { return }
+            if let zones = await self.fetchRemoteZones(url: url, context: "album-remote:\(trackTitle)") {
                 guard !Task.isCancelled else { return }
-                guard let image = NSImage(data: data),
-                      let zones = ArtworkNeonPaletteExtractor.extractZones(from: image)
-                else {
-                    Self.logger.error("pegboard neon artwork decode/extract failed: url=\(url.absoluteString, privacy: .public)")
-                    return
-                }
                 if let entryKey { self.storeInCache(zones, forKey: entryKey) }
                 if let urlKey { self.storeInCache(zones, forKey: urlKey) }
-                self.applyZones(zones, source: "remote:\(track.title)")
-            } catch is CancellationError {
-                return
-            } catch {
-                Self.logger.error("pegboard neon artwork fetch failed: url=\(url.absoluteString, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
+                self.applyZones(zones, source: "album-remote:\(trackTitle)")
             }
         }
     }
 
-    private static func resolveFetchableArtworkURL(
-        trackURL: URL?,
-        inAppArtwork: MusicKit.Artwork?,
-        matchedEntry: MediaEntry?
-    ) -> URL? {
-        let candidates: [URL?] = [
-            trackURL,
-            inAppArtwork?.url(width: 120, height: 120),
-            matchedEntry.flatMap { $0.artworkURL.isEmpty ? nil : URL(string: $0.artworkURL) },
-        ]
-        for candidate in candidates {
-            guard let url = candidate,
-                  let scheme = url.scheme?.lowercased(),
-                  scheme == "https" || scheme == "http"
-            else { continue }
-            return url
+    private func handleTrackURLFirst(
+        trackURL: URL,
+        fallbackEntryKey: String?,
+        fallbackURL: URL?,
+        matchedEntry: MediaEntry?,
+        trackTitle: String
+    ) {
+        let urlKey = "url:\(trackURL.absoluteString)"
+        if let cached = cachedZones(forKey: urlKey) {
+            cancelFetch()
+            applyZones(cached, source: "track-url-cache:\(trackTitle)")
+            return
         }
-        return nil
+
+        guard inFlightFetchKey != urlKey || fetchTask == nil else { return }
+
+        startFetch(key: urlKey) { [weak self] in
+            guard let self else { return }
+
+            if let zones = await self.fetchRemoteZones(url: trackURL, context: "track-url:\(trackTitle)") {
+                guard !Task.isCancelled else { return }
+                // プレイリスト再生時は曲単位の url:<url> のみにキャッシュし、entry:<id> へロックしない
+                self.storeInCache(zones, forKey: urlKey)
+                self.applyZones(zones, source: "track-url:\(trackTitle)")
+                return
+            }
+
+            guard !Task.isCancelled else { return }
+            await self.runEntryFallback(
+                entryKey: fallbackEntryKey,
+                fallbackURL: fallbackURL == trackURL ? nil : fallbackURL,
+                matchedEntry: matchedEntry,
+                trackTitle: trackTitle
+            )
+        }
+    }
+
+    private func handleEntryFallback(
+        entryKey: String?,
+        fallbackURL: URL?,
+        matchedEntry: MediaEntry?,
+        trackTitle: String
+    ) {
+        if let entryKey, let cached = cachedZones(forKey: entryKey) {
+            cancelFetch()
+            applyZones(cached, source: "fallback-entry-cache:\(entryKey)")
+            return
+        }
+        let urlKey = fallbackURL.map { "url:\($0.absoluteString)" }
+        if let urlKey, let cached = cachedZones(forKey: urlKey) {
+            cancelFetch()
+            applyZones(cached, source: "fallback-url-cache:\(urlKey)")
+            return
+        }
+
+        let targetKey = "fallback:\(entryKey ?? urlKey ?? trackTitle)"
+        guard inFlightFetchKey != targetKey || fetchTask == nil else { return }
+
+        startFetch(key: targetKey) { [weak self] in
+            guard let self else { return }
+            await self.runEntryFallback(
+                entryKey: entryKey,
+                fallbackURL: fallbackURL,
+                matchedEntry: matchedEntry,
+                trackTitle: trackTitle
+            )
+        }
+    }
+
+    private func runEntryFallback(
+        entryKey: String?,
+        fallbackURL: URL?,
+        matchedEntry: MediaEntry?,
+        trackTitle: String
+    ) async {
+        if let matchedEntry {
+            Self.logger.debug("pegboard neon fallback local artwork lookup started: entryID=\(matchedEntry.id, privacy: .public)")
+            if let localImage = await ShelfStore.artworkImage(for: matchedEntry) {
+                guard !Task.isCancelled else { return }
+                if let zones = ArtworkNeonPaletteExtractor.extractZones(from: localImage) {
+                    self.applyZones(zones, source: "fallback-local:\(matchedEntry.id)")
+                    return
+                }
+                Self.logger.error("pegboard neon fallback local artwork extract failed: entryID=\(matchedEntry.id, privacy: .public)")
+            } else {
+                Self.logger.debug("pegboard neon fallback local artwork miss: entryID=\(matchedEntry.id, privacy: .public)")
+            }
+        }
+
+        guard let fallbackURL else { return }
+        if let zones = await fetchRemoteZones(url: fallbackURL, context: "fallback-remote:\(entryKey ?? trackTitle)") {
+            guard !Task.isCancelled else { return }
+            storeInCache(zones, forKey: "url:\(fallbackURL.absoluteString)")
+            applyZones(zones, source: "fallback-remote:\(entryKey ?? trackTitle)")
+        }
+    }
+
+    private func fetchRemoteZones(
+        url: URL,
+        context: String
+    ) async -> (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)? {
+        Self.logger.debug("pegboard neon remote artwork fetch started: context=\(context, privacy: .public) url=\(url.absoluteString, privacy: .public)")
+        do {
+            let (data, _) = try await URLSession.shared.data(from: url)
+            guard !Task.isCancelled else { return nil }
+            guard let image = NSImage(data: data),
+                  let zones = ArtworkNeonPaletteExtractor.extractZones(from: image)
+            else {
+                Self.logger.error("pegboard neon remote artwork decode/extract failed: context=\(context, privacy: .public) url=\(url.absoluteString, privacy: .public)")
+                return nil
+            }
+            Self.logger.debug("pegboard neon remote artwork fetch succeeded: context=\(context, privacy: .public) bytes=\(data.count, privacy: .public)")
+            return zones
+        } catch is CancellationError {
+            return nil
+        } catch {
+            Self.logger.error("pegboard neon remote artwork fetch failed: context=\(context, privacy: .public) url=\(url.absoluteString, privacy: .public) error=\(error.localizedDescription, privacy: .public)")
+            return nil
+        }
+    }
+
+    private func startFetch(key: String, operation: @escaping @MainActor () async -> Void) {
+        fetchTask?.cancel()
+        inFlightFetchKey = key
+        fetchTask = Task { [weak self] in
+            defer {
+                if let self, self.inFlightFetchKey == key {
+                    self.inFlightFetchKey = nil
+                    self.fetchTask = nil
+                }
+            }
+            await operation()
+        }
+    }
+
+    private func cancelFetch() {
+        fetchTask?.cancel()
+        fetchTask = nil
+        inFlightFetchKey = nil
     }
 
     private func cachedZones(forKey key: String) -> (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>)? {

@@ -68,6 +68,7 @@
 		B1FF60D655ABFA2C7CBD995E /* PegboardNeonAnimator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 915ECA48E8B40E2FDFB3873F /* PegboardNeonAnimator.swift */; };
 		BE47B100E53B2E7F345503A4 /* SoundCloudWebMetadataFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E796A0DD7A810751639FF9F /* SoundCloudWebMetadataFetcher.swift */; };
 		C4B88742C039AEAD682F2679 /* SocialShareServices.swift in Sources */ = {isa = PBXBuildFile; fileRef = AEED9E0059C2F2F2C6310524 /* SocialShareServices.swift */; };
+		C867052A43C8C99797AE7E4B /* PegboardNeonLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98CA2FF6CCB1A8161814BD78 /* PegboardNeonLogic.swift */; };
 		CB160F3DD3AFF9982069A66C /* WindowGlass.swift in Sources */ = {isa = PBXBuildFile; fileRef = 746AFC0300C12CB0FE1CF9E9 /* WindowGlass.swift */; };
 		CB68D68D5101E5EE29444F68 /* PlaylistRefreshLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E923767BAB36D5EF07671AF3 /* PlaylistRefreshLogicTests.swift */; };
 		CC1D776C8576AEF88AFA4A01 /* ShelfStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9DC6D43E127302A017ECFCC3 /* ShelfStore.swift */; };
@@ -79,6 +80,7 @@
 		E2212A64E8471BBC35455810 /* ShowcaseMode.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF2AC40A09CED2E3CDF86976 /* ShowcaseMode.swift */; };
 		E540364A4E59BF9CF365B764 /* ShelfShareView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B50AD9960C77F8436E947F99 /* ShelfShareView.swift */; };
 		E93F1FD460B4040AAA844D06 /* SleevesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1A36145D49F625C035F8E32 /* SleevesTests.swift */; };
+		EB5FEA00D7143D72CF76716E /* PegboardNeonLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98CA2FF6CCB1A8161814BD78 /* PegboardNeonLogic.swift */; };
 		F249D40BCAC2E70268EF5CC3 /* ShareWatermarkLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D743F9CF27C549CC0B41593 /* ShareWatermarkLayout.swift */; };
 		F77B8FB0261C233F5B13803D /* StoreShelfPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC4471CBB5F71E05376E8143 /* StoreShelfPlugin.swift */; };
 		F8CA5E58AC015EEFFDA417FD /* ShelfManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = B977B4E0818D38B502CB9DD8 /* ShelfManager.swift */; };
@@ -124,6 +126,7 @@
 		89F883757235264E2B9B39AB /* YellowingPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = YellowingPlugin.swift; sourceTree = "<group>"; };
 		8A325F4CB2533AF599532FA7 /* SpotifyCatalogClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpotifyCatalogClient.swift; sourceTree = "<group>"; };
 		915ECA48E8B40E2FDFB3873F /* PegboardNeonAnimator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PegboardNeonAnimator.swift; sourceTree = "<group>"; };
+		98CA2FF6CCB1A8161814BD78 /* PegboardNeonLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PegboardNeonLogic.swift; sourceTree = "<group>"; };
 		9D083D74A069253F8439FEA6 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		9DC6AC4B510D4A4D2DA56E46 /* PlaybackEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackEngine.swift; sourceTree = "<group>"; };
 		9DC6D43E127302A017ECFCC3 /* ShelfStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShelfStore.swift; sourceTree = "<group>"; };
@@ -193,6 +196,7 @@
 				FF41B33FA65823328513F71D /* MediaCatalogClient.swift */,
 				3539282E2D00D87494F193BB /* MediaEntry.swift */,
 				479DDC8C2F2E386F64AEF5EE /* OnboardingModel.swift */,
+				98CA2FF6CCB1A8161814BD78 /* PegboardNeonLogic.swift */,
 				9DC6AC4B510D4A4D2DA56E46 /* PlaybackEngine.swift */,
 				74E8B7D55244864A35A382B1 /* PlaylistPlayer.swift */,
 				9F1B97096990557D84C9860E /* PlaylistRefreshLogic.swift */,
@@ -408,6 +412,7 @@
 				F98A001F6F823EA07106B9E0 /* MediaEntry.swift in Sources */,
 				3B6B8F6C2C4AAEF2F96C35E5 /* OnboardingModel.swift in Sources */,
 				CC38EAB7D761246F761F7A3D /* OnboardingTests.swift in Sources */,
+				C867052A43C8C99797AE7E4B /* PegboardNeonLogic.swift in Sources */,
 				7046840424037D2F44921BCC /* PlaylistRefreshLogic.swift in Sources */,
 				CB68D68D5101E5EE29444F68 /* PlaylistRefreshLogicTests.swift in Sources */,
 				0530086F4DC549840C5A3BD2 /* ShareDestination.swift in Sources */,
@@ -445,6 +450,7 @@
 				1C8AACBCA67D9C45FF1E5F13 /* OnboardingView.swift in Sources */,
 				7DB608426D3FBA1F6F38433A /* PegboardMetalRenderer.swift in Sources */,
 				B1FF60D655ABFA2C7CBD995E /* PegboardNeonAnimator.swift in Sources */,
+				EB5FEA00D7143D72CF76716E /* PegboardNeonLogic.swift in Sources */,
 				264FB1C7C568DC8B9C629B80 /* PegboardShelfPlugin.swift in Sources */,
 				2E8C389857C1556F4D6D052F /* PlaybackEngine.swift in Sources */,
 				89F6C7894E6035DF9E8087B6 /* PlaybackMonitor.swift in Sources */,

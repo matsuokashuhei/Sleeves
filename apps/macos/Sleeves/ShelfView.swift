@@ -2944,14 +2944,23 @@ private struct AlbumSlotView: View {
                 return
             }
             #endif
-            if store.settings.shelfStyle == .pegboard {
-                NowPlayingNeonTracker.shared.seedArtwork(artwork, forEntryID: entry.id)
+            if store.settings.shelfStyle == .pegboard,
+               !monitor.isCurrent(entry),
+               monitor.nowPlayingState.track?.entryID != entry.id {
+                NowPlayingNeonTracker.shared.seedArtwork(
+                    artwork,
+                    forEntryID: entry.id,
+                    kind: entry.kind
+                )
             }
             Task {
                 do {
                     try await monitor.toggle(entry)
                 } catch {
                     Self.logger.error("playback failed for '\(entry.title, privacy: .public)': \(error.localizedDescription, privacy: .public)")
+                    if store.settings.shelfStyle == .pegboard {
+                        NowPlayingNeonTracker.shared.clearPendingSeed(forEntryID: entry.id)
+                    }
                 }
             }
         }
