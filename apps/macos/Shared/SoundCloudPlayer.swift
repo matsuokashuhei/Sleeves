@@ -17,6 +17,8 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
 
     private static let logger = Logger(subsystem: "com.cacheandbuffer.Sleeves", category: "SoundCloudPlayer")
     private static let messageHandlerName = "sleevesSC"
+    private static let defaultVolumeRatio: Double = 0.6
+    private static let defaultWidgetVolume: Int = 60
 
     private enum PlaybackBackend: String {
         case widget
@@ -363,6 +365,14 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
 
           var autoPlayToken = 0;
           var autoPlayTimer = null;
+          var volumeToken = 0;
+          var volumeTimer = null;
+          var defaultVolumeRatio = \(defaultVolumeRatio);
+          var volumeTolerance = 0.05;
+
+          function isWithinTolerance(current, target) {
+            return current !== null && Math.abs(current - target) <= volumeTolerance;
+          }
 
           function clearAutoPlayTimer() {
             if (autoPlayTimer !== null) {
@@ -371,11 +381,264 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
             }
           }
 
+          function clearVolumeTimer() {
+            if (volumeTimer !== null) {
+              clearInterval(volumeTimer);
+              volumeTimer = null;
+            }
+          }
+
           function isVisibleElement(el) {
             if (!el) return false;
             var r = el.getBoundingClientRect();
             return r.width > 0 && r.height > 0;
           }
+
+          function findVolumeElements() {
+            var container = document.querySelector('.playControls .volume, .volume');
+            var sliderSelectors = [
+              '.playControls .volume__sliderWrapper[role="slider"]',
+              '.volume__sliderWrapper[role="slider"]',
+              '.playControls .volume [role="slider"]',
+              '.playControls [role="slider"][aria-label*="Volume" i]',
+              '.volume__sliderWrapper'
+            ];
+            var slider = null;
+            var matchedSelector = '';
+            for (var i = 0; i < sliderSelectors.length; i++) {
+              var cand = document.querySelector(sliderSelectors[i]);
+              if (cand) {
+                slider = cand;
+                matchedSelector = sliderSelectors[i];
+                break;
+              }
+            }
+            var track = null;
+            if (slider && slider.querySelector) {
+              track = slider.querySelector('.volume__sliderBackground');
+            }
+            if (!track && container && container.querySelector) {
+              track = container.querySelector('.volume__sliderBackground');
+            }
+            if (!track) {
+              track = document.querySelector('.playControls .volume__sliderBackground, .volume__sliderBackground');
+            }
+            if (!track) {
+              track = slider;
+            }
+            var button = (container && container.querySelector)
+              ? container.querySelector('.volume__button')
+              : document.querySelector('.playControls .volume__button, .volume__button');
+            return {
+              container: container,
+              slider: slider,
+              track: track,
+              button: button,
+              selector: matchedSelector
+            };
+          }
+
+          function readSliderRatio(slider) {
+            if (!slider || !slider.getAttribute) return null;
+            var rawNow = slider.getAttribute('aria-valuenow');
+            if (rawNow === null || rawNow === '') return null;
+            var nowVal = parseFloat(rawNow);
+            if (isNaN(nowVal)) return null;
+            var rawMin = slider.getAttribute('aria-valuemin');
+            var rawMax = slider.getAttribute('aria-valuemax');
+            var minVal = (rawMin !== null && rawMin !== '' && !isNaN(parseFloat(rawMin))) ? parseFloat(rawMin) : 0;
+            var maxVal = (rawMax !== null && rawMax !== '' && !isNaN(parseFloat(rawMax))) ? parseFloat(rawMax) : 1;
+            if (maxVal <= minVal) return null;
+            var ratio = (nowVal - minVal) / (maxVal - minVal);
+            return Math.max(0, Math.min(1, ratio));
+          }
+
+          function isVolumeMuted(container, button) {
+            if (container && container.classList && container.classList.contains('muted')) return true;
+            if (button && button.classList && button.classList.contains('muted')) return true;
+            return false;
+          }
+
+          function computeSliderCoords(rect, ratio) {
+            if (rect.height >= rect.width) {
+              return {
+                x: rect.left + rect.width / 2,
+                y: rect.bottom - rect.height * ratio
+              };
+            }
+            return {
+              x: rect.left + rect.width * ratio,
+              y: rect.top + rect.height / 2
+            };
+          }
+
+          function dispatchHover(el, isEnter) {
+            if (!el) return;
+            var opts = { bubbles: true, cancelable: true, view: window };
+            if (isEnter) {
+              el.dispatchEvent(new MouseEvent('mouseenter', opts));
+              el.dispatchEvent(new MouseEvent('mouseover', opts));
+            } else {
+              el.dispatchEvent(new MouseEvent('mouseleave', opts));
+              el.dispatchEvent(new MouseEvent('mouseout', opts));
+            }
+          }
+
+          function dispatchSliderMouseSequence(el, clientX, clientY) {
+            var opts = {
+              bubbles: true,
+              cancelable: true,
+              view: window,
+              button: 0,
+              buttons: 1,
+              clientX: clientX,
+              clientY: clientY
+            };
+            el.dispatchEvent(new MouseEvent('mousedown', opts));
+            el.dispatchEvent(new MouseEvent('mousemove', opts));
+            el.dispatchEvent(new MouseEvent('mouseup', opts));
+          }
+
+          function closeVolumePopup(els) {
+            if (els.container) dispatchHover(els.container, false);
+            if (els.button) dispatchHover(els.button, false);
+          }
+
+          function fmtNum(v) {
+            return (typeof v === 'number' && !isNaN(v)) ? v.toFixed(2) : 'null';
+          }
+
+          window.sleevesApplyVolume = function(targetRatio) {
+            var ratio = (typeof targetRatio === 'number' && !isNaN(targetRatio))
+              ? Math.max(0, Math.min(1, targetRatio))
+              : defaultVolumeRatio;
+
+            volumeToken += 1;
+            var token = volumeToken;
+            clearVolumeTimer();
+
+            var done = false;
+            var attempts = 0;
+            var maxAttempts = 25; // 25 * 300ms = 7.5s
+
+            function tryApply() {
+              try {
+                if (token !== volumeToken) {
+                  done = true;
+                  clearVolumeTimer();
+                  return;
+                }
+                attempts += 1;
+
+                var els = findVolumeElements();
+                if (!els.slider && !els.track) {
+                  if (attempts >= maxAttempts) {
+                    done = true;
+                    clearVolumeTimer();
+                    post({
+                      type: 'debug',
+                      message: 'web volume slider not found target=' + fmtNum(ratio) + ' attempts=' + attempts
+                    });
+                  }
+                  return;
+                }
+
+                var beforeRatio = readSliderRatio(els.slider);
+                var muted = isVolumeMuted(els.container, els.button);
+                var clsName = String((els.slider && els.slider.className) || (els.track && els.track.className) || '').slice(0, 80);
+
+                if (isWithinTolerance(beforeRatio, ratio) && !muted) {
+                  done = true;
+                  clearVolumeTimer();
+                  closeVolumePopup(els);
+                  post({
+                    type: 'debug',
+                    message: 'web volume already at target before=' + fmtNum(beforeRatio)
+                      + ' target=' + fmtNum(ratio)
+                      + ' selector=' + els.selector
+                      + ' cls=' + clsName
+                      + ' attempts=' + attempts
+                  });
+                  return;
+                }
+
+                var targetEl = (els.track && isVisibleElement(els.track))
+                  ? els.track
+                  : ((els.slider && isVisibleElement(els.slider)) ? els.slider : null);
+
+                if (!targetEl) {
+                  if (els.container) dispatchHover(els.container, true);
+                  if (els.button) dispatchHover(els.button, true);
+                  if (attempts === 1 || attempts >= maxAttempts) {
+                    post({
+                      type: 'debug',
+                      message: 'web volume slider collapsed; dispatched hover before=' + fmtNum(beforeRatio)
+                        + ' target=' + fmtNum(ratio)
+                        + ' selector=' + els.selector
+                        + ' cls=' + clsName
+                        + ' attempts=' + attempts
+                    });
+                  }
+                  if (attempts >= maxAttempts) {
+                    done = true;
+                    clearVolumeTimer();
+                  }
+                  return;
+                }
+
+                var rect = targetEl.getBoundingClientRect();
+                var coords = computeSliderCoords(rect, ratio);
+                dispatchSliderMouseSequence(targetEl, coords.x, coords.y);
+
+                var afterRatio = readSliderRatio(els.slider);
+                var afterMuted = isVolumeMuted(els.container, els.button);
+                var usedFallback = false;
+                var unchanged = (afterRatio === beforeRatio)
+                  || (beforeRatio !== null && afterRatio !== null && Math.abs(afterRatio - beforeRatio) < 0.001);
+
+                if (unchanged && (!isWithinTolerance(afterRatio, ratio) || afterMuted) && els.slider && els.slider !== targetEl) {
+                  dispatchSliderMouseSequence(els.slider, coords.x, coords.y);
+                  afterRatio = readSliderRatio(els.slider);
+                  afterMuted = isVolumeMuted(els.container, els.button);
+                  usedFallback = true;
+                }
+
+                closeVolumePopup(els);
+
+                var rectStr = rect.left.toFixed(1) + ',' + rect.top.toFixed(1) + ',' + rect.width.toFixed(1) + 'x' + rect.height.toFixed(1);
+                var coordStr = coords.x.toFixed(1) + ',' + coords.y.toFixed(1);
+                post({
+                  type: 'debug',
+                  message: 'web volume applied before=' + fmtNum(beforeRatio)
+                    + ' after=' + fmtNum(afterRatio)
+                    + ' target=' + fmtNum(ratio)
+                    + ' rect=(' + rectStr + ')'
+                    + ' coords=(' + coordStr + ')'
+                    + ' selector=' + els.selector
+                    + ' cls=' + clsName
+                    + ' fallback=' + usedFallback
+                    + ' attempts=' + attempts
+                });
+
+                if (isWithinTolerance(afterRatio, ratio) && !afterMuted) {
+                  done = true;
+                  clearVolumeTimer();
+                } else if (attempts >= maxAttempts) {
+                  done = true;
+                  clearVolumeTimer();
+                }
+              } catch (e) {
+                done = true;
+                clearVolumeTimer();
+                post({ type: 'error', message: 'web volume apply failed: ' + String(e) });
+              }
+            }
+
+            tryApply();
+            if (!done && token === volumeToken && volumeTimer === null && attempts < maxAttempts) {
+              volumeTimer = setInterval(tryApply, 300);
+            }
+          };
 
           function isBarPlaying() {
             var playControl = document.querySelector('.playControl');
@@ -546,6 +809,8 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
           window.sleevesStop = function() {
             autoPlayToken += 1;
             clearAutoPlayTimer();
+            volumeToken += 1;
+            clearVolumeTimer();
             try {
               var ctrl = document.querySelector('.playControl');
               if (ctrl && ctrl.classList.contains('playing')) {
@@ -588,15 +853,29 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
           setInterval(function() {
             try {
               var isPlayingNow = isBarPlaying();
+              var becamePlaying = false;
 
               if (lastPlaying === null) {
                 if (isPlayingNow) {
                   lastPlaying = true;
+                  becamePlaying = true;
                   post({ type: 'play' });
                 }
               } else if (isPlayingNow !== lastPlaying) {
                 lastPlaying = isPlayingNow;
+                if (isPlayingNow) {
+                  becamePlaying = true;
+                }
                 post({ type: isPlayingNow ? 'play' : 'pause' });
+              }
+
+              if (becamePlaying && volumeTimer === null) {
+                var volEls = findVolumeElements();
+                var curRatio = readSliderRatio(volEls.slider);
+                var curMuted = isVolumeMuted(volEls.container, volEls.button);
+                if (!isWithinTolerance(curRatio, defaultVolumeRatio) || curMuted) {
+                  window.sleevesApplyVolume(defaultVolumeRatio);
+                }
               }
 
               var titleEl = document.querySelector('.playbackSoundBadge__titleLink');
@@ -672,6 +951,16 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
               }
 
               var widget = SC.Widget(iframe);
+              var targetVolume = \(defaultWidgetVolume);
+
+              function applyWidgetVolume(reason) {
+                try {
+                  widget.setVolume(targetVolume);
+                  post({ type: 'debug', message: 'widget volume set to ' + targetVolume + ' (' + reason + ')' });
+                } catch (e) {
+                  post({ type: 'error', message: 'widget setVolume failed (' + reason + '): ' + String(e) });
+                }
+              }
 
               function emitCurrentSound() {
                 try {
@@ -695,10 +984,12 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
               }
 
               widget.bind(SC.Widget.Events.READY, function() {
+                applyWidgetVolume('ready');
                 post({ type: 'ready' });
               });
 
               widget.bind(SC.Widget.Events.PLAY, function() {
+                applyWidgetVolume('play');
                 post({ type: 'play' });
                 emitCurrentSound();
               });
@@ -724,6 +1015,7 @@ final class SoundCloudPlayer: NSObject, ObservableObject {
                     show_artwork: true,
                     callback: function() {
                       try {
+                        applyWidgetVolume('loadCallback');
                         widget.play();
                       } catch (e) {
                         post({ type: 'error', message: 'play callback failed: ' + String(e) });
@@ -883,6 +1175,7 @@ extension SoundCloudPlayer: WKNavigationDelegate {
         if activeBackend == .web {
             isWebReady = true
             if hasActiveSession {
+                evaluateJS("window.sleevesApplyVolume && window.sleevesApplyVolume(\(Self.defaultVolumeRatio));", label: "webApplyVolume")
                 evaluateJS("window.sleevesWebAutoPlay && window.sleevesWebAutoPlay();", label: "webAutoPlay")
             }
         }
